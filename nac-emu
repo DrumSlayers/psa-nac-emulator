@@ -1,0 +1,46 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# One entry point for the emulator's parts. Each one has its own README.md in its folder.
+E=$(dirname "$(readlink -f "$0")")
+usage() {
+    cat >&2 <<'TXT'
+usage: nac-emu COMMAND [ARGS]
+
+  setup DUMP | --mods [FEATURE..] | --check   build the emulator's data from your dump    (setup.sh)
+  cockpit [--no-hmi] [--no-phone] [--run DIR]   the window: NAC screen, keys, cluster, CAN bus  (cockpit/)
+  hmi [--page P] [--stock] [--gpu] [--bind ..] [--preload ..] [--run CMD] [--coding ..] [--run-dir DIR] [PROGRAM..]
+                                  the factory screens alone, driven through sockets          (hmi/)
+  hmi-ctl [-d RUN] shot F | tap X Y | key NAME [SECONDS] | car CMD | surfaces | wait-ready
+                                  talk to the running factory screens
+  system [--headless] [--mods] [--gpu] [--net] [--light] [--coding FILE] [--run-dir DIR] [qemu args..]
+                                  the whole firmware under qemu-system-arm, slow             (system/)
+  system-ctl [-d RUN] sh CMD [TIMEOUT] | shot F | tap X Y | key NAME [SECONDS] | car CMD | qmp '{json}' | wait-ready
+                                  talk to the running system
+  android-auto [OPTIONS]          the NAC's Android Auto service against a phone; --help    (android-auto/)
+  car SOCKET [--run-dir DIR] [--delay MS]   SensorFramework and the simulated car alone      (car/)
+  shell ROOTFS 'COMMAND'          a root shell command of the NAC inside ROOTFS, which it changes:
+                                  give it a copy                                             (tools/nac-shell.sh)
+  zig cc ...                      C compiler for the NAC (ARM, glibc 2.18)
+  test [cockpit|hmi]              self-tests that need no phone
+  version                         the version of this emulator (file VERSION)
+Environment variables: README.md, "Variables".
+TXT
+    exit 2
+}
+[ $# -gt 0 ] || usage
+command=$1; shift
+case $command in
+    setup) exec "$E/setup.sh" "$@" ;;
+    cockpit) exec "$E/cockpit/cockpit.sh" "$@" ;;
+    hmi) exec /usr/bin/python3 "$E/hmi/factory.py" "$@" ;;
+    hmi-ctl) exec /usr/bin/python3 "$E/hmi/src/nac.py" "$@" ;;
+    system) exec "$E/system/virtual-nac.sh" "$@" ;;
+    system-ctl) exec /usr/bin/python3 "$E/system/guest.py" "$@" ;;
+    android-auto) exec /usr/bin/python3 "$E/android-auto/bench.py" "$@" ;;
+    car) exec "$E/car/virtual-sf.sh" "$@" ;;
+    shell) exec "$E/tools/nac-shell.sh" "$@" ;;
+    zig) exec "$E/tools/zig" "$@" ;;
+    test) exec "$E/tools/test.sh" "$@" ;;
+    version | --version) echo "nac-emu $(cat "$E/VERSION")" ;;
+    *) usage ;;
+esac

@@ -1,0 +1,38 @@
+# Everything below is made on your PC by setup.sh: extracted from your dump, downloaded or compiled.
+# None of it may be committed: the dump holds proprietary software and data of your car.
+/data/
+/features
+run/
+run.lock
+build/
+__pycache__/
+.pytest_cache/
+*.so
+*.so.*
+*.core
+*.partial
+*.part
+/cluster-media/erg/images/
+/cluster-media/erg/ergread
+/cluster-media/erg/pclread
+# system/ and any copy of it made next to it
+/*/img
+!/docs/img
+/*/deb/*.deb
+/*/deb/Packages.xz
+/*/deb/kernel/
+/*/deb/sys/
+/*/guest/lib/
+/*/guest/bin/
+/*/guest/units.tar
+/*/guest/coding.txt
+/*/guest/cores
+# screenshots of the firmware's screens and recordings of your car, wherever the examples of the docs put them
+*.png
+*.tsv
+recording*
+# a dump of a NAC copied or made inside the clone: firmware, certificates and personal data
+nac-dump/
+system.tar
+*.part[0-9][0-9][0-9][0-9]
+/car/profile.local.txt

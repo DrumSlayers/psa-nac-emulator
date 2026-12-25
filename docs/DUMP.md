@@ -1,0 +1,56 @@
+# The dump of your NAC
+
+The emulator runs the software of **your own** head unit. `setup.sh` reads it from a folder of files, the dump, which you make once in the car.
+
+> [!WARNING]
+> A dump holds the manufacturer's software and your personal data: contacts, addresses, Wi-Fi keys, phone pairings, the identity and coding of your car, the Android Auto certificates of the unit. **Never publish it, never send it to anyone, never commit it.** The emulator only reads it, on your PC.
+
+## What the emulator reads
+
+| File | What it is | Used for |
+|---|---|---|
+| `MD5SUMS` | checksum of every file below | checked once by `setup.sh` |
+| `system.tar` | the files of the system: `/bin /boot /etc /home /lib /root /sbin /usr /var /Data/mnt-wt /opt/*` (and a log of nac_unchained's feature 06, if there is one) | `data/rootfs`: every part |
+| `mmcblk1p2.part0000`, `…0001`, … | eMMC partition 2 (data of the applications: QML, pictures), in pieces of 256 MiB | `data/p2.img`: the factory screens, the full system |
+| `mmcblk1p1.part0000` | eMMC partition 1 (raw persistence containers) | the coding of your car, the full system |
+| `mtd0.part0000` | NAND partition `mtd0` (persistence) | the coding of your car, the full system |
+| `mmcblk1p3.part0000`, … | eMMC partition 3 (writable data) | the full system only |
+
+The other files of a dump (`mmcblk1boot0`, `mmcblk1boot1`, `mtd1`, `mtd2`, the first 16 MiB of the eMMC, `report.txt`, `log.txt`) are not read by the emulator. Keep them: together they are a backup of your unit.
+
+A piece is the raw content of the device, cut every 256 MiB: `cat mmcblk1p2.part* > p2.img` gives the partition back.
+
+## Make it
+
+You need a **root shell over SSH** on your NAC. Getting one is outside this project; [open-my-nac](https://github.com/ludwig-v/open-my-nac) is one way. Then, in the car:
+
+1. A FAT32 USB stick of 16 GB or more, alone, in a **data** USB port of the car. The NAC and your PC on the same network (the hotspot of a phone, for instance). With a phone's hotspot, NAC_IP is listed among the devices connected to it.
+2. Ignition on or engine running for the whole dump: about an hour and a half (the one real dump, 7.1 GB, took 1 h 22 min; writing to the stick is what takes the time). The NAC must stay on all along: engine running, never in a closed garage, or while driving.
+3. From the PC:
+
+   ```sh
+   ssh root@NAC_IP true                      # the link works
+   tools/nac-dump-usb.sh root@NAC_IP         # about 7.5 GB; add "maps" for the maps partition too (about 33 GB)
+   ```
+
+4. Wait for `DONE … the stick can be removed` before you remove the stick or switch the ignition off.
+5. On the PC: `cd STICK/nac-dump && md5sum -c MD5SUMS`, everything must say `OK`. Copy the folder to a disk; that copy is what you give to `setup.sh`. Keep that folder where it is: `system/` reads it again through `data/dump` when it builds its images (if you move it, set `NAC_DUMP=/new/path`).
+
+What the script does: the storage of the NAC is only read. The stick, which the NAC mounts read-only, is switched to read-write for the time of the dump, then back. The dump runs on the NAC itself: if the Wi-Fi drops, running the same command again resumes the follow-up, or the dump at the missing piece.
+
+| Message | What to do |
+|---|---|
+| `exactly one FAT32 stick must be plugged in…` | use a data port, one stick only. `ssh root@NAC_IP mount` shows what the NAC sees. |
+| `FAILED storage error` | **Stop**, do not run it again; read `dmesg` and `nac-dump/log.txt`. |
+| `FAILED read-back differs` | run the same command once more, only the bad pieces are copied again. |
+| `FAILED incomplete, missing: X` | X could not be copied, the rest is good. |
+| `FAILED stick too small` | take a bigger stick. |
+| `the dump stopped without a result` | stick removed or NAC restarted: put the stick back, run it again, finished pieces are kept. |
+| `DONE N files copied and read back…` | the stick can be removed. |
+
+## How far this was tried
+
+- One real dump was made on 2026-12-22 on a Peugeot 508 II (firmware 44.07.33.32), with an earlier form of this script that wrote the same files: 31 files, 7.1 GB, 1 h 22 min. It is the dump this emulator was built and tested with.
+- The script never reads a device with `dd skip=`: the NAC's busybox gets it wrong beyond 4 GiB, copying other data without any error. It opens each device once and reads it in sequence.
+- The current version was run on 2026-12-25 against a stand-in on a PC: the busybox of that dump (1.21.1) under qemu, files in place of the devices, a folder in place of the stick. A complete dump of 13 files with partitions in two and three pieces, compared byte for byte with the devices and the files; a second run, which copied nothing again; a damaged piece, reported by the read-back then copied again alone; a removed piece, copied again alone; a stick too small, refused before anything was written; no stick and two sticks; the SSH link cut for a while; a storage error in the kernel log; two commands at once; the dump killed half-way, then resumed. **The current version has not yet been run on a real NAC.** Watch the first minutes, and check `MD5SUMS` on the PC.
+- A NAC of another generation or firmware may name its partitions differently: `ssh root@NAC_IP cat /proc/partitions /proc/mtd` before you start, and compare with the table above.

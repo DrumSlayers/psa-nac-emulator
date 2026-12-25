@@ -1,0 +1,167 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""CAN signals: the NAC's table (can-table.txt) and the frames of the simulated car.
+
+Frame and signal names: PSA-RE (https://github.com/prototux/PSA-RE), Apache-2.0,
+taken from its frame database, reformatted and modified. See NOTICE.md.
+Bit positions: PROVEN (g_CanAppMsg table of the SensorFramework). Names: DEDUCED (PSA-RE).
+Physical scales and enumeration values: DEDUCED from PSA-RE AEE2010, not checked in the car.
+"""
+import re
+from pathlib import Path
+from typing import NamedTuple
+
+EMU = Path(__file__).resolve().parent.parent
+TABLE_FILE = Path(__file__).with_name("can-table.txt")
+USDT_FILE = Path(__file__).with_name("usdt-table.txt")
+
+
+class Sig(NamedTuple):
+    sid: int
+    byte: int       # 1 = first byte
+    bit: int        # 7 = most significant
+    length: int
+    name: str
+
+
+class Message(NamedTuple):
+    name: str
+    signals: tuple
+
+
+def load(path=TABLE_FILE):
+    """{(direction, identifier): Message}, direction "tx" (sent by the NAC) or "rx" (received by it)."""
+    table, signals, key = {}, [], None
+    for line in path.read_text().splitlines():
+        if m := re.match(r"## (TX|RX) 0x([0-9A-F]+) (\S+)", line):
+            ident = int(m[2], 16)
+            key = (m[1].lower(), ident) if ident != 0xFFFF else None
+            if key:
+                signals = []
+                table[key] = Message("" if m[3] == "?" else m[3], signals)
+        elif key and (m := re.match(r"\s+s(\d+) bit=(\d+)\.(\d) len=(\d+) ?(.*)", line)):
+            signals.append(Sig(int(m[1]), int(m[2]), int(m[3]), int(m[4]), m[5].strip()))
+    return {k: Message(v.name, tuple(v.signals)) for k, v in table.items()}
+
+
+def long_names(path=USDT_FILE):
+    """{identifier: name} of the long frames (ISO-TP, delivered whole by /dev/vuc_can)."""
+    if not path.exists():
+        return {}
+    return {int(m[1], 16): m[2] for m in re.finditer(r"^## frame \d+ CAN 0x([0-9A-F]+) (\S+)", path.read_text(), re.M)}
+
+
+def get(data, byte, bit, length):
+    """Big-endian value whose most significant bit is bit `bit` of byte `byte`; None if the frame is short."""
+    shift = 8 * len(data) - ((byte - 1) * 8 + 7 - bit) - length
+    if shift < 0:
+        return None
+    return int.from_bytes(data, "big") >> shift & (1 << length) - 1
+
+
+def put(buf, byte, bit, length, value):
+    shift = 8 * len(buf) - ((byte - 1) * 8 + 7 - bit) - length
+    if shift < 0:
+        raise ValueError(f"signal {byte}.{bit}/{length} outside a frame of {len(buf)} bytes")
+    mask = (1 << length) - 1
+    number = int.from_bytes(buf, "big") & ~(mask << shift) | (max(0, min(mask, value)) << shift)
+    buf[:] = number.to_bytes(len(buf), "big")
+
+
+def frame(length=8, *fields):
+    """`fields` (byte, bit, length, value) put on `length` zero bytes, or on the bytes given."""
+    buf = bytearray(length)
+    for byte, bit, size, value in fields:
+        put(buf, byte, bit, size, int(round(value)))
+    return bytes(buf)
+
+
+# --------------------------------------------------------------------------- simulated car -> NAC and cluster
+
+GEARS = {"P": (0, 0), "R": (1, 0), "N": (2, 0), "D": (3, 0), **{f"D{n}": (3, n) for n in range(1, 7)}}
+MAIN_STATUS = {"off": (0, 0), "on": (1, 0), "start": (2, 0), "run": (1, 2)}    # (MAIN_STATUS, POWERTRAIN_STATUS)
+LIGHTS = (("side", 7), ("low", 6), ("high", 5), ("fog_front", 4), ("fog_rear", 3), ("drl", 0))
+DOORS = (("trunk", 7), ("driver", 6))     # the only doors with a signal in 0x236
+
+# Starting values: INVENTED, to be changed in the Vehicle panel.
+VEHICLE = {"ignition": "run", "speed": 0.0, "rpm": 800, "gear": "P", "reverse": False, "parking_brake": True,
+           "fuel": 62, "coolant": 88, "oil_temp": 84, "odometer": 23456.7, "ext_temp": 9.0, "range_km": 540,
+           "consumption": 0.0, "night": False, "brightness": 12, "turn_left": False, "turn_right": False,
+           "lights": {name: name == "drl" for name, _ in LIGHTS}, "doors": {name: False for name, _ in DOORS},
+           "rear_defrost": False, "stop_start_off": False, "rear_obstacle": 0}
+
+# Obstacle at the middle of the rear: distance code (1 = very close) -> beep rate. Recorded in the car on 23/12;
+# the rate varies by a few units for one code (12 to 17 for 1), this is a middle value.
+REAR_BEEP = {1: 14, 2: 20, 3: 26, 4: 32, 5: 38, 6: 44}
+
+PERIODS = {0x0B6: 0.1, 0x0F6: 0.5, 0x128: 0.2, 0x036: 0.5, 0x161: 0.5, 0x221: 0.5, 0x236: 0.5, 0x227: 0.5, 0x0E1: 0.2}
+
+
+def vehicle_frames(v, base=None):
+    """{identifier: 8 bytes} of the frames the simulated car sends for this state, put on those of `base`
+    ({identifier: bytes}, the state of ../car/vehicle.py): the rest of each frame is kept."""
+    base = base or {}
+    b = lambda can_id: bytes(base.get(can_id, bytes(8)))
+    main, powertrain = MAIN_STATUS[v["ignition"]]
+    position, ratio = GEARS[v["gear"]]
+    turns = v["turn_right"] | v["turn_left"] << 1
+    lights = v["lights"]
+    reverse = bool(v["reverse"])
+    # Parking aid, codes recorded in the car on 23/12: 6 ignition off, 5 standby, 4 active. The front one
+    # wakes around 10 km/h going forward and goes back to sleep in P, the rear one wakes in reverse.
+    obstacle = v["rear_obstacle"] if reverse else 0
+    if v["ignition"] == "off":
+        rear = front = 6
+    else:
+        rear = 4 if reverse else 5
+        front = 4 if reverse or (v["gear"][0] in "DM" and v["speed"] < 10) else 5
+    return {
+        0x0B6: frame(b(0x0B6), (1, 7, 16, v["rpm"] * 8), (3, 7, 16, v["speed"] * 100)),
+        0x0F6: frame(b(0x0F6), (1, 4, 2, main), (1, 1, 2, powertrain), (2, 7, 8, v["coolant"] + 40),
+                     (3, 7, 24, v["odometer"] * 10), (7, 7, 8, (v["ext_temp"] + 40) * 2),
+                     (8, 7, 1, v["reverse"]), (8, 5, 2, 1), (8, 1, 2, turns)),
+        0x128: frame(b(0x128), *[(1, bit, 1, lights.get(name, False)) for name, bit in LIGHTS],
+                     (1, 2, 1, v["turn_right"]), (1, 1, 1, v["turn_left"]), (2, 7, 4, position), (2, 3, 3, ratio),
+                     (4, 1, 1, v["parking_brake"]), (6, 7, 1, v["fuel"] <= 10)),
+        0x036: frame(b(0x036), (4, 5, 1, v["night"]), (4, 3, 4, v["brightness"])),
+        0x161: frame(b(0x161), (3, 7, 8, v["oil_temp"] + 40), (4, 7, 8, v["fuel"])),
+        0x221: frame(b(0x221), (2, 7, 16, v["consumption"] * 10), (4, 7, 16, v["range_km"])),
+        0x236: frame(b(0x236), *[(6, bit, 1, v["doors"].get(name, False)) for name, bit in DOORS]),
+        0x227: frame(b(0x227), (4, 3, 2, v["stop_start_off"])),
+        # 7 = no obstacle; reverse asks for the display (6.1); beep: side 3, active, rate (63 = silent)
+        0x0E1: frame(b(0x0E1), (1, 7, 3, rear), (1, 4, 3, front), (2, 7, 2, 3 if obstacle else 0), (2, 4, 1, bool(obstacle)),
+                     (2, 3, 3, 6), (3, 5, 6, REAR_BEEP.get(obstacle, 63)),
+                     *[(byte, bit, 3, 7) for byte in (4, 5, 6) for bit in (7, 4) if (byte, bit) != (4, 4)],
+                     (4, 4, 3, obstacle or 7), (6, 1, 1, reverse)),
+    }
+
+
+# Physical quantities shown in the inspector: {(identifier, signal): (conversion, unit)}
+PHYSICAL = {(0x0B6, 366): (lambda x: x / 8, "rpm"), (0x0B6, 368): (lambda x: x / 100, "km/h"),
+            (0x0F6, 403): (lambda x: x - 40, "°C"), (0x0F6, 404): (lambda x: x / 10, "km"),
+            (0x0F6, 405): (lambda x: x / 2 - 40, "°C"), (0x161, 486): (lambda x: x - 40, "°C"),
+            (0x161, 487): (lambda x: x, "%"), (0x221, 755): (lambda x: x, "km")}
+
+
+class Table:
+    def __init__(self):
+        self.messages = load()
+        self.long = long_names()
+
+    def name(self, way, can_id):
+        msg = self.messages.get((way, can_id))
+        return msg.name if msg and msg.name else self.long.get(can_id, "")
+
+    def decode(self, way, can_id, data):
+        """[(number, name, raw value, physical text or "")]; empty if the table does not know the frame."""
+        msg = self.messages.get((way, can_id))
+        if not msg or len(data) > 8:
+            return []
+        out = []
+        for s in msg.signals:
+            value = get(data, s.byte, s.bit, s.length)
+            if value is None:
+                continue
+            physical = PHYSICAL.get((can_id, s.sid))
+            text = f"{physical[0](value):g} {physical[1]}" if physical else ""
+            out.append((s.sid, s.name or f"s{s.sid}", value, text))
+        return out

@@ -1,0 +1,7 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# zig (C compiler for the NAC: ARM, glibc 2.18) from the environment setup.sh creates.
+# usage: zig cc -target arm-linux-gnueabihf.2.18 -mcpu=cortex_a9 ...   Add -Wl,-z,lazy: the NAC's loader needs it.
+python=$(dirname "$(readlink -f "$0")")/../data/venv-zig/bin/python
+[ -x "$python" ] || { echo "zig: $python is missing, run setup.sh" >&2; exit 1; }
+exec "$python" -m ziglang "$@"

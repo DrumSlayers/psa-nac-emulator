@@ -1,0 +1,191 @@
+# Long frames (SensorFramework 0x58998 / 0x58a68). byte = byte offset (base 0), shift = least significant bit
+# Frame and signal names: PSA-RE (https://github.com/prototux/PSA-RE), Apache-2.0, taken from its frame database, reformatted and modified. See NOTICE.md.
+## frame 105 CAN 0x2A2 CD_CHANGER_REPLY_PAYLOAD nsig=1 hdr=5 total=128 first=928
+  u928 default=0x0000 type=3 text/bytes maxlen=5 at byte 0
+## frame 106 CAN 0x2A2 CD_CHANGER_REPLY_PAYLOAD nsig=1 hdr=5 total=246 first=929
+  u929 default=0x0000 type=3 text/bytes maxlen=5 at byte 0
+## frame 107 CAN 0x2A2 CD_CHANGER_REPLY_PAYLOAD nsig=1 hdr=1 total=101 first=930
+  u930 default=0x0000 type=3 text/bytes maxlen=1 at byte 0
+## frame 108 CAN 0x1B6 WIFI nsig=1 hdr=4 total=61 first=931
+  u931 default=0x0000 type=3 text/bytes maxlen=4 at byte 0
+## frame 109 CAN 0x1B6 WIFI nsig=1 hdr=4 total=61 first=932
+  u932 default=0x0000 type=3 text/bytes maxlen=4 at byte 0
+## frame 110 CAN 0x305 STEERING_WHEEL_ANGLE nsig=1 hdr=7 total=39 first=933
+  u933 default=0x0000 type=3 text/bytes maxlen=7 at byte 0
+## frame 111 CAN 0x229 GEARBOX_DYNAMIC_DATA_V2 nsig=24 hdr=8 total=124 first=934
+  u934 default=0x0003 type=0 len=2bits byte=0 shift=6 x=0
+  u935 default=0x0000 type=0 len=4bits byte=1 shift=4 x=0
+  u936 default=0x0000 type=0 len=4bits byte=1 shift=0 x=0
+  u937 default=0x0000 type=0 len=4bits byte=2 shift=4 x=0
+  u938 default=0x0000 type=0 len=4bits byte=2 shift=0 x=0
+  u939 default=0x0000 type=0 len=4bits byte=3 shift=4 x=0
+  u940 default=0x0000 type=0 len=4bits byte=3 shift=0 x=0
+  u941 default=0x0000 type=0 len=4bits byte=4 shift=4 x=0
+  u942 default=0x0000 type=0 len=4bits byte=4 shift=0 x=0
+  u943 default=0x0000 type=0 len=4bits byte=5 shift=4 x=0
+  u944 default=0x0000 type=0 len=4bits byte=5 shift=0 x=0
+  u945 default=0x0000 type=0 len=1bits byte=6 shift=7 x=0
+  u946 default=0x0000 type=0 len=1bits byte=6 shift=6 x=0
+  u947 default=0x0000 type=0 len=1bits byte=6 shift=5 x=0
+  u948 default=0x0000 type=0 len=1bits byte=6 shift=4 x=0
+  u949 default=0x0000 type=0 len=1bits byte=6 shift=3 x=0
+  u950 default=0x0000 type=0 len=1bits byte=6 shift=2 x=0
+  u951 default=0x0000 type=0 len=1bits byte=6 shift=1 x=0
+  u952 default=0x0000 type=0 len=1bits byte=6 shift=0 x=0
+  u953 default=0x0000 type=0 len=5bits byte=7 shift=3 x=0
+  u954 default=0x0000 type=0 len=2bits byte=7 shift=1 x=0
+  u955 default=0x0000 type=0 len=1bits byte=7 shift=0 x=0
+  u956 default=0x0000 type=3 text/bytes maxlen=0 at byte 8
+  u957 default=0x0000 type=4 len=0bits byte=24 shift=0 x=0
+## frame 112 CAN 0x229 GEARBOX_DYNAMIC_DATA_V2 nsig=3 hdr=1 total=73 first=958
+  u958 default=0x0002 type=0 len=2bits byte=0 shift=6 x=0
+  u959 default=0x0000 type=0 len=1bits byte=0 shift=0 x=0
+  u960 default=0x0000 type=3 text/bytes maxlen=0 at byte 1
+## frame 113 CAN 0x229 GEARBOX_DYNAMIC_DATA_V2 nsig=29 hdr=7 total=79 first=961
+  u961 default=0x0001 type=0 len=2bits byte=0 shift=6 x=0
+  u962 default=0x0000 type=0 len=1bits byte=0 shift=5 x=0
+  u963 default=0x0000 type=0 len=5bits byte=0 shift=0 x=0
+  u964 default=0x0000 type=0 len=1bits byte=1 shift=7 x=0
+  u965 default=0x0000 type=0 len=1bits byte=1 shift=6 x=0
+  u966 default=0x0000 type=0 len=1bits byte=1 shift=5 x=0
+  u967 default=0x0000 type=0 len=1bits byte=1 shift=4 x=0
+  u968 default=0x0000 type=0 len=1bits byte=1 shift=3 x=0
+  u969 default=0x0000 type=0 len=1bits byte=1 shift=2 x=0
+  u970 default=0x0000 type=0 len=1bits byte=1 shift=1 x=0
+  u971 default=0x0000 type=0 len=1bits byte=1 shift=0 x=0
+  u972 default=0x0000 type=0 len=2bits byte=2 shift=6 x=0
+  u973 default=0x0000 type=0 len=2bits byte=2 shift=4 x=0
+  u974 default=0x0000 type=0 len=2bits byte=2 shift=2 x=0
+  u975 default=0x0000 type=0 len=2bits byte=2 shift=0 x=0
+  u976 default=0x0000 type=0 len=2bits byte=3 shift=6 x=0
+  u977 default=0x0000 type=0 len=2bits byte=3 shift=4 x=0
+  u978 default=0x0000 type=0 len=2bits byte=3 shift=2 x=0
+  u979 default=0x0000 type=0 len=2bits byte=3 shift=0 x=0
+  u980 default=0x0000 type=0 len=2bits byte=4 shift=6 x=0
+  u981 default=0x0000 type=0 len=2bits byte=4 shift=4 x=0
+  u982 default=0x0000 type=0 len=2bits byte=4 shift=2 x=0
+  u983 default=0x0000 type=0 len=2bits byte=4 shift=0 x=0
+  u984 default=0x0000 type=0 len=2bits byte=5 shift=6 x=0
+  u985 default=0x0000 type=0 len=2bits byte=5 shift=4 x=0
+  u986 default=0x0000 type=0 len=2bits byte=5 shift=2 x=0
+  u987 default=0x0000 type=0 len=1bits byte=5 shift=1 x=0
+  u988 default=0x0000 type=0 len=6bits byte=6 shift=0 x=0
+  u989 default=0x0000 type=3 text/bytes maxlen=0 at byte 7
+## frame 114 CAN 0x0A9 IMMOBILIZER_SEED_GEARBOX_BSI nsig=24 hdr=8 total=124 first=990
+  u990 default=0x0003 type=0 len=4bits byte=0 shift=4 x=0
+  u991 default=0x0000 type=0 len=4bits byte=1 shift=4 x=0
+  u992 default=0x0000 type=0 len=4bits byte=1 shift=0 x=0
+  u993 default=0x0000 type=0 len=4bits byte=2 shift=4 x=0
+  u994 default=0x0000 type=0 len=4bits byte=2 shift=0 x=0
+  u995 default=0x0000 type=0 len=4bits byte=3 shift=4 x=0
+  u996 default=0x0000 type=0 len=4bits byte=3 shift=0 x=0
+  u997 default=0x0000 type=0 len=4bits byte=4 shift=4 x=0
+  u998 default=0x0000 type=0 len=4bits byte=4 shift=0 x=0
+  u999 default=0x0000 type=0 len=4bits byte=5 shift=4 x=0
+  u1000 default=0x0000 type=0 len=4bits byte=5 shift=0 x=0
+  u1001 default=0x0000 type=0 len=1bits byte=6 shift=7 x=0
+  u1002 default=0x0000 type=0 len=1bits byte=6 shift=6 x=0
+  u1003 default=0x0000 type=0 len=1bits byte=6 shift=5 x=0
+  u1004 default=0x0000 type=0 len=1bits byte=6 shift=4 x=0
+  u1005 default=0x0000 type=0 len=1bits byte=6 shift=3 x=0
+  u1006 default=0x0000 type=0 len=1bits byte=6 shift=2 x=0
+  u1007 default=0x0000 type=0 len=1bits byte=6 shift=1 x=0
+  u1008 default=0x0000 type=0 len=1bits byte=6 shift=0 x=0
+  u1009 default=0x0000 type=0 len=5bits byte=7 shift=3 x=0
+  u1010 default=0x0000 type=0 len=2bits byte=7 shift=1 x=0
+  u1011 default=0x0000 type=0 len=1bits byte=7 shift=0 x=0
+  u1012 default=0x0000 type=3 text/bytes maxlen=0 at byte 8
+  u1013 default=0x0000 type=4 len=0bits byte=24 shift=0 x=0
+## frame 115 CAN 0x0A9 IMMOBILIZER_SEED_GEARBOX_BSI nsig=3 hdr=1 total=73 first=1014
+  u1014 default=0x0002 type=0 len=4bits byte=0 shift=4 x=0
+  u1015 default=0x0000 type=0 len=1bits byte=0 shift=0 x=0
+  u1016 default=0x0000 type=3 text/bytes maxlen=0 at byte 1
+## frame 116 CAN 0x0A9 IMMOBILIZER_SEED_GEARBOX_BSI nsig=53 hdr=23 total=95 first=1017
+  u1017 default=0x0001 type=0 len=4bits byte=0 shift=4 x=0
+  u1018 default=0x0000 type=0 len=1bits byte=0 shift=3 x=0
+  u1019 default=0x0000 type=0 len=5bits byte=1 shift=3 x=0
+  u1020 default=0x0000 type=0 len=1bits byte=1 shift=2 x=0
+  u1021 default=0x0000 type=0 len=1bits byte=1 shift=1 x=0
+  u1022 default=0x0000 type=0 len=1bits byte=1 shift=0 x=0
+  u1023 default=0x0000 type=0 len=1bits byte=2 shift=7 x=0
+  u1024 default=0x0000 type=0 len=1bits byte=2 shift=6 x=0
+  u1025 default=0x0000 type=0 len=1bits byte=2 shift=5 x=0
+  u1026 default=0x0000 type=0 len=1bits byte=2 shift=4 x=0
+  u1027 default=0x0000 type=0 len=1bits byte=2 shift=3 x=0
+  u1028 default=0x0000 type=0 len=2bits byte=3 shift=6 x=0
+  u1029 default=0x0000 type=0 len=2bits byte=3 shift=4 x=0
+  u1030 default=0x0000 type=0 len=2bits byte=3 shift=2 x=0
+  u1031 default=0x0000 type=0 len=2bits byte=3 shift=0 x=0
+  u1032 default=0x0000 type=0 len=2bits byte=4 shift=6 x=0
+  u1033 default=0x0000 type=0 len=2bits byte=4 shift=4 x=0
+  u1034 default=0x0000 type=0 len=2bits byte=4 shift=2 x=0
+  u1035 default=0x0000 type=0 len=2bits byte=4 shift=0 x=0
+  u1036 default=0x0000 type=0 len=2bits byte=5 shift=6 x=0
+  u1037 default=0x0000 type=0 len=2bits byte=5 shift=4 x=0
+  u1038 default=0x0000 type=0 len=2bits byte=5 shift=2 x=0
+  u1039 default=0x0000 type=0 len=2bits byte=5 shift=0 x=0
+  u1040 default=0x0000 type=0 len=2bits byte=6 shift=6 x=0
+  u1041 default=0x0000 type=0 len=2bits byte=6 shift=4 x=0
+  u1042 default=0x0000 type=0 len=2bits byte=6 shift=2 x=0
+  u1043 default=0x0000 type=0 len=1bits byte=11 shift=7 x=0
+  u1044 default=0x0000 type=0 len=6bits byte=11 shift=0 x=0
+  u1045 default=0x0000 type=0 len=4bits byte=12 shift=4 x=0
+  u1046 default=0x0000 type=0 len=4bits byte=12 shift=0 x=0
+  u1047 default=0x0000 type=0 len=4bits byte=13 shift=4 x=0
+  u1048 default=0x0000 type=0 len=4bits byte=13 shift=0 x=0
+  u1049 default=0x0000 type=0 len=4bits byte=14 shift=4 x=0
+  u1050 default=0x0000 type=0 len=4bits byte=14 shift=0 x=0
+  u1051 default=0x0000 type=0 len=4bits byte=15 shift=4 x=0
+  u1052 default=0x0000 type=0 len=4bits byte=15 shift=0 x=0
+  u1053 default=0x0000 type=0 len=1bits byte=16 shift=7 x=0
+  u1054 default=0x0000 type=0 len=1bits byte=16 shift=6 x=0
+  u1055 default=0x0000 type=0 len=1bits byte=16 shift=5 x=0
+  u1056 default=0x0000 type=0 len=1bits byte=16 shift=4 x=0
+  u1057 default=0x0000 type=0 len=1bits byte=16 shift=3 x=0
+  u1058 default=0x0000 type=0 len=1bits byte=16 shift=2 x=0
+  u1059 default=0x0000 type=0 len=1bits byte=16 shift=1 x=0
+  u1060 default=0x0000 type=0 len=1bits byte=16 shift=0 x=0
+  u1061 default=0x0000 type=0 len=1bits byte=17 shift=7 x=0
+  u1062 default=0x0000 type=0 len=1bits byte=17 shift=6 x=0
+  u1063 default=0x0000 type=0 len=1bits byte=17 shift=5 x=0
+  u1064 default=0x0000 type=0 len=1bits byte=17 shift=4 x=0
+  u1065 default=0x0000 type=0 len=1bits byte=17 shift=3 x=0
+  u1066 default=0x0000 type=0 len=1bits byte=17 shift=2 x=0
+  u1067 default=0x0000 type=0 len=1bits byte=17 shift=1 x=0
+  u1068 default=0x0000 type=0 len=1bits byte=17 shift=0 x=0
+  u1069 default=0x0000 type=3 text/bytes maxlen=0 at byte 23
+## frame 117 CAN 0x328 ENGINE_ECU_DATA nsig=10 hdr=4 total=94 first=1070
+  u1070 default=0x0000 type=0 len=4bits byte=0 shift=4 x=0
+  u1071 default=0x0000 type=0 len=2bits byte=0 shift=1 x=0
+  u1072 default=0x0000 type=0 len=1bits byte=0 shift=0 x=0
+  u1073 default=0x0000 type=0 len=1bits byte=1 shift=7 x=0
+  u1074 default=0x0000 type=0 len=3bits byte=1 shift=4 x=0
+  u1075 default=0x0000 type=0 len=1bits byte=1 shift=3 x=0
+  u1076 default=0x0007 type=0 len=3bits byte=1 shift=0 x=0
+  u1077 default=0x0000 type=1 len=4bits byte=3 shift=12 x=0
+  u1078 default=0x07ff type=1 len=11bits byte=3 shift=0 x=0
+  u1079 default=0x0000 type=3 text/bytes maxlen=0 at byte 4
+## frame 118 CAN 0x328 ENGINE_ECU_DATA nsig=4 hdr=2 total=92 first=1080
+  u1080 default=0x0001 type=0 len=4bits byte=0 shift=4 x=0
+  u1081 default=0x0000 type=0 len=2bits byte=1 shift=2 x=0
+  u1082 default=0x0000 type=0 len=2bits byte=1 shift=0 x=0
+  u1083 default=0x0000 type=3 text/bytes maxlen=0 at byte 2
+## frame 119 CAN 0x328 ENGINE_ECU_DATA nsig=10 hdr=6 total=96 first=1084
+  u1084 default=0x0002 type=0 len=4bits byte=0 shift=4 x=0
+  u1085 default=0x0000 type=0 len=3bits byte=0 shift=1 x=0
+  u1086 default=0x0000 type=0 len=1bits byte=0 shift=0 x=0
+  u1087 default=0x0000 type=0 len=1bits byte=1 shift=7 x=0
+  u1088 default=0x0000 type=0 len=4bits byte=1 shift=3 x=0
+  u1089 default=0x0000 type=0 len=1bits byte=1 shift=2 x=0
+  u1090 default=0x0000 type=0 len=2bits byte=1 shift=0 x=0
+  u1091 default=0xffff type=2 len=2bits byte=2 shift=0 x=0
+  u1092 default=0xffff type=2 len=2bits byte=4 shift=0 x=0
+  u1093 default=0x0000 type=3 text/bytes maxlen=0 at byte 6
+## frame 120 CAN 0x328 ENGINE_ECU_DATA nsig=1 hdr=1 total=1 first=1094
+  u1094 default=0x0003 type=0 len=4bits byte=0 shift=4 x=0
+## frame 121 CAN 0x328 ENGINE_ECU_DATA nsig=5 hdr=7 total=97 first=1095
+  u1095 default=0x0004 type=0 len=4bits byte=0 shift=4 x=0
+  u1096 default=0x0000 type=0 len=3bits byte=0 shift=1 x=0
+  u1097 default=0x0000 type=0 len=1bits byte=0 shift=0 x=0
+  u1098 default=0x0000 type=0 len=6bits byte=1 shift=2 x=0
+  u1099 default=0x0000 type=3 text/bytes maxlen=0 at byte 7
