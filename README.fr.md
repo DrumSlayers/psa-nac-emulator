@@ -289,6 +289,8 @@ Tout ce qui est extrait du dump, téléchargé ou compilé arrive dans `data/`, 
 - [open-my-nac](https://github.com/ludwig-v/open-my-nac) : accès root à un NAC.
 - QEMU, Debian, Mesa, Zig, bubblewrap.
 
+Le développement de ce projet a été assisté par IA (Claude Mythos 5.2, d'Anthropic).
+
 ## Licence
 
 [GPL-3.0-or-later](LICENSE). Copyright © 2026 DrumSlayer.
