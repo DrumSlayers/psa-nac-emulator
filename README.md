@@ -55,9 +55,9 @@ Four pages of the BSI panel, the simulated car's computer: its climate, the opti
 
 ![BSI panel: climate, options, settings, alerts](docs/img/cockpit-bsi.webp)
 
-Android Auto in the cockpit: the NAC's real Android Auto service against the Android Auto application of an Android emulator (no account on it; the map is where the emulator starts). The climate bars on both sides of the phone's picture are drawn by a climate feature that is not published ([NAC_FEATURES](#optional-features-nac_features)); here its "+" was touched twice on the screen, and the BSI panel shows the presses reaching the simulated car. The simulated cluster, in its navigation view, shows the map the phone sends to the cluster (nac_unchained's feature 06).
+Android Auto in the cockpit: the NAC's real Android Auto service against the Android Auto application of an Android emulator (its position is simulated: Paris, with a route under way in Google Maps). The climate bars on both sides of the phone's picture are drawn by a climate feature that is not published ([NAC_FEATURES](#optional-features-nac_features)); here its "+" was touched twice on the screen, and the BSI panel shows the presses reaching the simulated car. The simulated cluster, in its navigation view, shows what nac_unchained's feature 06 puts there: the map the phone sends to the cluster and, on the cluster's own navigation widget, the next manoeuvre of the phone's route.
 
-![Cockpit with Android Auto: the phone's map, the climate bars, the BSI panel and the phone's map on the cluster](docs/img/cockpit-android-auto.webp)
+![Cockpit with Android Auto: the phone's route, the climate bars, the BSI panel, the phone's map and its next manoeuvre on the cluster](docs/img/cockpit-android-auto.webp)
 
 The Android Auto tab: the state of the session, the music sent to the cluster without a phone, and the milestones of the bench.
 

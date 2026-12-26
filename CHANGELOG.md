@@ -2,6 +2,11 @@
 
 Versions follow [semantic versioning](https://semver.org); the number is in the file `VERSION` and `./nac-emu version` prints it. Before 1.0.0, commands, file names and the dump's format may still change between minor versions.
 
+## Unreleased
+
+- **Cockpit: the phone's manoeuvres on the simulated cluster.** With NAC UNCHAINED's feature 06, a route guided by the phone (Android Auto) shows its arrow, distance and road on the cluster, as in the car. The values are those the feature's link hands to the NAC's navigation; the cockpit takes the place of that program. Assumed: that the pictogram numbers are those of the NAC's frames, and the rounding of the metres to the steps of those frames. The lanes are read but not drawn.
+- **`android-auto/bench.py`** gives the navigation focus the phone asks for, as the HMI does: without it the phone dropped a route some twelve seconds after starting it. Starting the phone's head unit server no longer fails on a busy phone.
+
 ## 0.1.1 (2026-12-26)
 
 The cluster looks like the car's, Android Auto is shown in the documentation, and the cockpit holds better over a long session.

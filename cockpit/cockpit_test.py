@@ -246,6 +246,29 @@ class Phone(unittest.TestCase):
         wait_until(lambda: len(self.maps) > 1, 2)
         self.assertEqual(self.maps, [None, b])
 
+    def test_turns_of_the_phone(self):
+        """The turn file feature 06 writes in the service's /tmp: read when it changes, not while half written."""
+        self.assertEqual(screens.phone_turns("seq 7\npid 2\nstatus 0\ncalc 1\nmapped 0\ndvis 1\ndbar 0\npict 5 1\n"
+                                             "dist 1734 1\ndexit 0\ndstreet Example Avenue\ndest 7060\neta 17 12\nsend\n"),
+                         {"seq": 7, "pid": 2, "status": 0, "calc": 1, "mapped": 0, "dvis": 1, "dbar": 0, "pict": 5,
+                          "dist": 1734, "dexit": 0, "dstreet": "Example Avenue", "dest": 7060, "eta": (17, 12)})
+        self.assertEqual(screens.phone_turns("seq 8\ndest none\neta none\nstatus 1\nsend\n"),
+                         {"seq": 8, "eta": None, "status": 1})
+        self.assertIsNone(screens.phone_turns("seq 9\nstatus 0\npict 5"))
+        aa, got = self.phone(), []
+        aa.turns.connect(got.append)
+        (aa.run / "tmp").mkdir(parents=True, exist_ok=True)
+        turns = aa.run / "tmp/nacu06-turns"
+        turns.write_text("seq 9\nstatus 0\npict 5")
+        aa._read_turns()
+        self.assertEqual(got, [])
+        turns.write_text("seq 9\nstatus 0\npict 6 1\ndist 300 1\nsend\n")
+        aa._read_turns()
+        aa._read_turns()
+        self.assertEqual(got, [{"seq": 9, "status": 0, "pict": 6, "dist": 300}])
+        aa._release()
+        self.assertEqual(got[-1], None)
+
     def test_plug_shows_picture_and_map_then_unplug_clears_them(self):
         aa = self.phone()
         aa.run.mkdir(exist_ok=True)

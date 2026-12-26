@@ -55,9 +55,9 @@ Quatre pages du panneau BSI, le calculateur de la voiture simulée : sa clim, le
 
 ![Panneau BSI : clim, options, réglages, alertes](docs/img/cockpit-bsi.webp)
 
-Android Auto dans le poste de conduite : le vrai service Android Auto du NAC face à l'application Android Auto d'un émulateur Android (aucun compte dessus ; la carte est celle de l'endroit où démarre l'émulateur). Les barres de clim de part et d'autre de l'image du téléphone sont dessinées par une fonction de clim qui n'est pas publiée ([NAC_FEATURES](#fonctions-facultatives--nac_features)) ; ici son « + » a été touché deux fois à l'écran, et le panneau BSI montre les appuis arrivant à la voiture simulée. Le combiné simulé, en vue navigation, affiche la carte que le téléphone envoie au combiné (fonction 06 de nac_unchained).
+Android Auto dans le poste de conduite : le vrai service Android Auto du NAC face à l'application Android Auto d'un émulateur Android (sa position est simulée : Paris, avec un trajet en cours dans Google Maps). Les barres de clim de part et d'autre de l'image du téléphone sont dessinées par une fonction de clim qui n'est pas publiée ([NAC_FEATURES](#fonctions-facultatives--nac_features)) ; ici son « + » a été touché deux fois à l'écran, et le panneau BSI montre les appuis arrivant à la voiture simulée. Le combiné simulé, en vue navigation, affiche ce que la fonction 06 de nac_unchained y met : la carte que le téléphone envoie au combiné et, sur le widget de navigation du combiné, la prochaine manœuvre du trajet du téléphone.
 
-![Poste de conduite avec Android Auto : la carte du téléphone, les barres de clim, le panneau BSI et la carte du téléphone sur le combiné](docs/img/cockpit-android-auto.webp)
+![Poste de conduite avec Android Auto : le trajet du téléphone, les barres de clim, le panneau BSI, la carte du téléphone et sa prochaine manœuvre sur le combiné](docs/img/cockpit-android-auto.webp)
 
 L'onglet Android Auto : l'état de la session, la musique envoyée au combiné sans téléphone, et les étapes du banc.
 

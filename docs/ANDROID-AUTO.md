@@ -45,6 +45,14 @@ Later starts can be headless: add `-no-window -no-snapshot-save`.
 
 The bench talks to `emulator-5580` (`BENCH_SERIAL` for another one), restarts the head unit server itself and does the `adb forward tcp:5277`. A real phone over `adb` should work the same way; not tried.
 
+### A route, and its manoeuvres on the cluster
+
+With feature 06, the cockpit's cluster shows the next manoeuvre of a route guided by the phone. What is needed on the phone's side:
+
+- a position: `adb -s emulator-5580 emu geo fix LONGITUDE LATITUDE` (and again along the way to move);
+- one navigation application that Android Auto holds as the current one. The phone sends its manoeuvres and its cluster map only from that one: if another is installed (Waze, a second Maps), open the one that guides from the Android Auto launcher, or disable the others on the virtual phone (`adb shell pm disable-user --user 0 PACKAGE`);
+- a route: started on the phone before plugging (`adb shell am start -a android.intent.action.VIEW -d 'google.navigation:q=LAT,LONG'`, then the phone's own first-use screens), it goes on on the NAC's screen.
+
 ## Run
 
 ```sh

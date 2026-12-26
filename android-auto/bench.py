@@ -75,11 +75,16 @@ def head_unit_server(restart=True):
             time.sleep(1)
         adb("shell", "am", "start", "-n",
             "com.google.android.projection.gearhead/.companion.settings.DefaultSettingsActivity")
-        time.sleep(4)
-        ui_tap("More options", "content-desc")              # overflow menu of the settings screen
-        time.sleep(2)
-        ui_tap("Start head unit server")
-        time.sleep(2)
+        for _ in range(10):         # a busy phone (a route under way) ignores a tap on a screen it has just drawn
+            time.sleep(2)
+            ui_tap("More options", "content-desc")          # overflow menu of the settings screen
+            time.sleep(2)
+            if ui_tap("Start head unit server"):
+                break
+        for _ in range(10):
+            if ":5277" in adb("shell", "ss", "-ltn"):
+                break
+            time.sleep(1)
         if ":5277" not in adb("shell", "ss", "-ltn"):
             sys.exit("the phone's head unit server does not listen on 5277 (developer mode on? see README)")
     adb("forward", "tcp:5277", "tcp:5277")
@@ -328,7 +333,7 @@ class Watch(threading.Thread):
             time.sleep(0.2)
 
     def svc(self, line):
-        m = re.search(r"NotifyNew(Video|Audio)FocusReq .*(?:videoFocus|audioFocus) (\d+)", line)
+        m = re.search(r"NotifyNew(Video|Audio|Navigation)FocusReq .*(?:videoFocus|audioFocus|navigationFocus) (\d+)", line)
         if m:
             self.focus.append((m[1], int(m[2])))
         m = re.search(r"NotifyNewConnectionState .*connState (\d+) errorCode (\d+)", line)
@@ -514,7 +519,10 @@ def configure(svc, a):
 
 
 def answer_focus(svc, watch, dev):
-    """What the HMI does when the service asks: the phone streams its picture only once the video focus is given."""
+    """What the HMI does when the service asks: the phone streams its picture only once the video focus is given,
+    and drops a route it has just started (after some twelve seconds) when the navigation focus it asked for is
+    not given. ASSUMED for the navigation: the HMI gives what is asked while the NAC's own navigation does not
+    guide."""
     while watch.focus:
         kind, value = watch.focus.pop(0)
         say(f"service asks the HMI: {kind.lower()} focus {value}")

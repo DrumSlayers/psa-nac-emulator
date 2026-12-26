@@ -545,13 +545,39 @@ def crop(frame, x, y, w, h):
     return QImage(memoryview(plane), rgb.width, rgb.height, plane.line_size, QImage.Format_RGB888).copy(x, y, w, h)
 
 
+def phone_turns(text):
+    """The link's command file for the cluster's navigation widget (/tmp/nacu06-turns of NAC UNCHAINED's feature
+    06, written by libnacu06usb.so for its libnacu06nav.so) -> {word: value}; None for a file not written to its
+    end. Words seen (firmware 44.07.33.32, feature 06 of nac_unchained 1.6): status (0 guidance, 1 widget off),
+    calc, mapped, pict and dist (the plain instruction: pictogram, metres), dvis, dbar, dpict, ddist, dexit and
+    dstreet (the detailed one; dvis 0 = shown, 1 = hidden), dest (metres), eta (hour minute), lanes."""
+    lines = text.split("\n")
+    if "send" not in lines:
+        return None
+    turns = {}
+    for line in lines:
+        word, _, rest = line.partition(" ")
+        if word == "dstreet":
+            turns[word] = rest
+        elif word == "eta":
+            numbers = rest.split()
+            turns[word] = (int(numbers[0]), int(numbers[1])) if len(numbers) == 2 and rest != "none" else None
+        elif word == "lanes":
+            turns[word] = rest
+        elif rest and rest.split()[0].lstrip("-").isdigit():
+            turns[word] = int(rest.split()[0])
+    return turns
+
+
 class AaBench(QObject):
     """The virtual USB phone. States: absent, starting, connected, unplugging, error.
 
-    `image`: NAC screen (1920x720). `map_image`: cluster picture, already cropped, or None.
+    `image`: NAC screen (1920x720). `map_image`: cluster picture, already cropped, or None. `turns`: the phone's
+    manoeuvre as feature 06 hands it to the NAC's navigation (phone_turns), or None.
     """
     image = Signal(QImage)
     map_image = Signal(object)
+    turns = Signal(object)
     changed = Signal()
     _screen = Signal()                            # from the decoding threads to the interface thread: see _offer
     _map = Signal()
@@ -566,6 +592,7 @@ class AaBench(QObject):
         self.state, self.message = "absent", "phone not plugged"
         self.timer = QTimer(self, interval=100, timeout=self.poll)
         self.deadline, self.produced = 0.0, 0.0
+        self._turns_seen = None                   # (inode, time, size) of the turn file last read
         self.quit, self.threads = threading.Event(), []
         # a picture is 4 MB and the phone sends 30 a second: while the interface thread is busy (a stop waits up to
         # 25 s) only the latest one is kept, not a queue of them
@@ -756,6 +783,24 @@ class AaBench(QObject):
                 self._set("error", f"the bench stopped (code {code}): {why or 'see its log'}")
         elif self.state == "unplugging" and time.monotonic() > self.deadline:
             os.killpg(self.proc.pid, signal.SIGKILL)
+        else:
+            self._read_turns()
+
+    def _read_turns(self):
+        """On the NAC, libnacu06nav.so in the navigation program reads this file and puts the manoeuvre on the
+        cluster's navigation widget; here there is no navigation program, the cockpit hands it to its cluster."""
+        path = self.run / "tmp/nacu06-turns"
+        try:
+            st = path.stat()
+            seen = (st.st_ino, st.st_mtime_ns, st.st_size)
+            if seen == self._turns_seen:
+                return
+            turns = phone_turns(path.read_text(errors="replace"))
+        except OSError:
+            return
+        if turns is not None:                     # else: being written, read at the next round
+            self._turns_seen = seen
+            self.turns.emit(turns)
 
     def stale(self):
         """Seconds without a picture from the phone (it sends them even on a still screen); else None."""
@@ -782,6 +827,9 @@ class AaBench(QObject):
         if self.map is not None:
             self.map = None
             self.map_image.emit(None)
+        if self._turns_seen is not None:
+            self._turns_seen = None
+            self.turns.emit(None)
         if self.proc:
             kill_group(self.proc, 8)
             self.proc = None

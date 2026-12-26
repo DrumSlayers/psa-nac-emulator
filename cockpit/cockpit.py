@@ -210,6 +210,7 @@ class Cockpit(QMainWindow):
             self.bus.state.connect(self.cluster.on_state)
             self.cluster.emit_frame.connect(self.bus.send_cluster)
             self.aa.map_image.connect(self.cluster.set_map)
+            self.aa.turns.connect(self.cluster.set_phone_turns)
             self.cluster.on_state(self.bus.vehicle)
             line = QHBoxLayout()
             line.addWidget(QLabel("View", objectName="note"))

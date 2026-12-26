@@ -200,6 +200,22 @@ class Guidance(unittest.TestCase):
         w.on_frame("tx", 0x169, bytes(8))
         self.assertIsNone(w.guidance())
 
+    def test_phone_turns(self):
+        """A manoeuvre of an Android Auto session, as feature 06 writes it for the NAC's navigation."""
+        w, _ = make()
+        far = {"status": 0, "calc": 1, "mapped": 0, "dvis": 1, "dbar": 0, "pict": 5, "dist": 1734, "dexit": 0,
+               "dstreet": "Example Avenue", "dest": 7060, "eta": (17, 12)}
+        w.set_phone_turns(far)
+        self.assertEqual(w.guidance(), {"picto": 5, "distance": 1800, "road": "Example Avenue"})     # as a code says it
+        self.assertEqual((w.nav["arrival"][0], w.nav["destination_distance"][0]), ((17, 12), 7000))
+        w.set_phone_turns({**far, "dvis": 0, "dpict": 37, "ddist": 80})      # near: the detailed instruction
+        self.assertEqual(w.guidance(), {"picto": 37, "distance": 80, "road": "Example Avenue"})
+        w.set_phone_turns({"status": 1})                                     # the phone no longer guides
+        self.assertIsNone(w.guidance())
+        guidance(w)                                                          # the NAC's own guidance stays its own
+        w.set_phone_turns(None)
+        self.assertEqual(w.guidance()["road"], "Example Street")
+
     def test_lanes(self):
         w, _ = make()
         w.on_frame("tx", 0x229, bytes((0xC0, 0xC7, 0x60, 0, 0, 0, 0, 12 << 3 | 1)) + b"Exit 12".ljust(16, b"\0"))

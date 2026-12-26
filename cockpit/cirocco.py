@@ -102,6 +102,12 @@ def destination_distance(code):
     return {16: 600, 17: 800, 18: 1200, 19: 1400, 20: 1600, 21: 1800, 22: 2200, 23: 2400, 24: 2600, 25: 2800}.get(n)
 
 
+# every distance the codes can say (the NAC's navigation rounds to them; ours do the same for the phone's metres)
+_MANEUVER_STEPS = sorted({maneuver_distance(c) for c in range(4096)})        # 0x169
+_SETPOINT_STEPS = _MANEUVER_STEPS[:27]                                          # 0x229: five bits
+_DESTINATION_STEPS = sorted({d for d in map(destination_distance, range(10026)) if d is not None})
+
+
 def format_distance(metres):
     if metres is None:
         return "--"
@@ -374,6 +380,29 @@ class Cirocco(QWidget):
         origin = f"NAC (frame 0x{can_id:03X})"
         for key, value in values.items():
             self.nav[key] = (value, origin)
+
+    PHONE = "phone (turn file of NAC UNCHAINED's feature 06)"
+
+    def set_phone_turns(self, turns):
+        """The manoeuvre of an Android Auto session, as feature 06 hands it to the NAC's navigation (screens.py,
+        phone_turns), or None. In the car that program sends it on in the frames read above; here it is put
+        straight into the same values. ASSUMED: its pictogram numbers are those of the frames, and its metres
+        are rounded as the frames' distance codes would."""
+        for key in [k for k, (_, origin) in self.nav.items() if origin == self.PHONE]:
+            del self.nav[key]
+        if turns and turns.get("status") == 0:
+            def coded(key, codes):         # metres, as the frame's distance code can say them
+                metres = turns.get(key)
+                return None if metres is None else min(codes, key=lambda d: abs(d - metres))
+            values = {"active": True, "calculating": bool(turns.get("calc")), "mapped": bool(turns.get("mapped")),
+                      "picto": turns.get("pict", 0), "maneuver_distance": coded("dist", _MANEUVER_STEPS),
+                      "setpoint": turns.get("dvis") == 0, "setpoint_picto": turns.get("dpict", 0),
+                      "setpoint_distance": coded("ddist", _SETPOINT_STEPS), "segments": turns.get("dbar", 0),
+                      "next_road": turns.get("dstreet", ""),
+                      "destination_distance": coded("dest", _DESTINATION_STEPS), "arrival": turns.get("eta")}
+            for key, value in values.items():
+                self.nav[key] = (value, self.PHONE)
+        self.update()
 
     def _signals(self, way, can_id, data):
         message = self._table.get((way, can_id))
