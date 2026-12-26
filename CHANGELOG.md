@@ -2,24 +2,29 @@
 
 Versions follow [semantic versioning](https://semver.org); the number is in the file `VERSION` and `./nac-emu version` prints it. Before 1.0.0, commands, file names and the dump's format may still change between minor versions.
 
-## Unreleased
+## 0.1.1 (2026-12-26)
 
-- Cluster: figures and words in typefaces read from the dump at run time (none is in this repository); the navigation view draws its two dials as drums; the dials view no longer shows guidance nor track, as in the car.
-- Cockpit: pictures of an Android Auto session in both READMEs.
-- `car/virtual-sf.sh`: `CLIMD_READ_ONLY=1` starts the climate daemon without `--commands`.
-- `system`: the image of a tree is made again when the tree was made again (`setup --mods` after deleting `data/rootfs-mods`), or when another folder of the same name is given; before, the system silently started what the old image held.
-- `android-auto/bench.py`: the stand-in climate daemon is looked for under its present name.
-- `.gitignore` also ignores `data` when it is a link.
-- The console logs of `android-auto/end_to_end.py` and `demo.py` go to `android-auto/run/`, and the pictures of `cockpit/cirocco_test.py` to the user's runtime folder, instead of fixed names in `/tmp`.
-- `car/virtual-sf.sh` waits 30 s for each of its programs instead of 10: on a loaded PC SensorFramework did not make it.
-- Cockpit: only the latest picture of the phone waits for the window (they piled up, 4 MB each, while a stop was under way); Reboot NAC cannot start anything after the window was closed and comes back to the whole system's screen; a log view that was hidden no longer loads all that was written meanwhile; the page of all signals is filled only when shown; the cover of the track before is deleted.
-- `system`: the watch for the first screen gives up after an hour.
-- [docs/KNOWN-ISSUES.md](docs/KNOWN-ISSUES.md): what a stability review found and is not fixed yet.
-- `REUSE.toml` gives the licence of the files that carry no header; `docs/REQUIREMENTS.md` says how each download is checked.
+The cluster looks like the car's, Android Auto is shown in the documentation, and the cockpit holds better over a long session.
 
-Run again on 2026-12-25 and 2026-12-26, from a clone and a dump: `setup` and `setup --mods` (with a feature folder), `./nac-emu test`, the factory screens alone (`hmi`, and `hmi --gpu`), the cockpit with its music box and its Reboot NAC button, the simulated car (`car`), the Android Auto bench against an Android emulator (`android-auto/end_to_end.py`, which needs the unpublished climate feature: 28 checks) and through the cockpit, the whole system (`system --mods`: start, commands in the guest, car commands, a daemon installed as a feature), `cluster-media` (`test.py today`), `sensors`, both examples, and the dump script against a stand-in for the NAC. **Not run again**: `system --light`, `--gpu` and `--net`, `android-auto/demo.py`, the `fix` and `carplay` cases of `cluster-media` (they need an unpublished feature), and the recipes of `docs/MODDING.md` as written.
+Changed:
 
-## 0.1.0
+- **Cluster.** Figures and words are drawn in typefaces of the car, read from your dump at run time (no font file is in this repository; without a dump a plain sans serif is used). The navigation view draws its two dials as drums. The dials view no longer shows guidance nor the track played, as in the car.
+- **Android Auto.** Both READMEs show a session in the cockpit: the phone's map, the climate bars, the presses reaching the simulated car, and the phone's map on the cluster. Android Auto runs on the bench, tied to the cockpit; no phone can be connected to the whole system (`system`) yet.
+- **Cockpit.** A "Reboot NAC" button was added in 0.1.0; it now starts nothing after the window was closed, and comes back to the whole system's screen. Only the latest picture of the phone waits for the window: they used to pile up, 4 MB each, while a stop was under way. A log view that was hidden no longer loads all that was written meanwhile.
+
+Fixed:
+
+- **`system` started an old image.** After `setup --mods` was run again (or with another folder of the same name in `NAC_ROOTFS`), the whole system silently started what the image held before. The image is now made again.
+- **`car/virtual-sf.sh`** waits 30 s for each of its programs instead of 10: on a loaded PC SensorFramework did not make it. `CLIMD_READ_ONLY=1` starts the climate daemon without `--commands`.
+- **`android-auto/bench.py`** looks for the stand-in climate daemon under its present name.
+- **Logs out of `/tmp`.** The console logs of `android-auto/end_to_end.py` and `demo.py` go to `android-auto/run/`, the pictures of `cockpit/cirocco_test.py` to the user's runtime folder.
+- **`system`** stops watching for the first screen after an hour; `.gitignore` also ignores `data` when it is a link.
+
+Documentation: [docs/KNOWN-ISSUES.md](docs/KNOWN-ISSUES.md) lists what is known and not fixed yet, mostly for sessions of several hours; `docs/REQUIREMENTS.md` says how each download is checked; `REUSE.toml` gives the licence of the files that carry no header.
+
+Run for 0.1.1, from a clone and a dump: `setup` and `setup --mods` (with a feature folder), `./nac-emu test`, the factory screens alone (`hmi`, and `hmi --gpu`), the cockpit with its music box and its Reboot NAC button, the simulated car (`car`), the Android Auto bench against an Android emulator (`android-auto/end_to_end.py`, which needs the unpublished climate feature: 28 checks) and through the cockpit, the whole system (`system --mods`: start, commands in the guest, car commands, a daemon installed as a feature), `cluster-media` (`test.py today`), `sensors`, both examples, and the dump script against a stand-in for the NAC. **Not run again**: `system --light`, `--gpu` and `--net`, `android-auto/demo.py`, the `fix` and `carplay` cases of `cluster-media` (they need an unpublished feature), and the recipes of `docs/MODDING.md` as written.
+
+## 0.1.0 (2026-12-25)
 
 First public version. Everything is built on the user's PC from a dump of their own NAC; no firmware file is included.
 
