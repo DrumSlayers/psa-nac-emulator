@@ -11,7 +11,8 @@
 #   --light  without four factory services that only cost here (guest/units-light: the application installer,
 #            navigation, screen mirroring) and without the log daemon's copy of every message in /tmp: what they
 #            do cannot be tried then (README.md, "A lighter system")
-# NAC_ROOTFS: another tree of the system; its image is img/<name of the folder>.img, built once.
+# NAC_ROOTFS: another tree of the system; its image is img/<name of the folder>.img, built once and made again
+#   when the folder was made again (a file changed inside the folder is not seen: delete the image).
 # Several systems can run at once, each with its --run-dir. NAC_SMP (8) and NAC_MEM (2048, in MiB): processors
 # and memory of the virtual machine. A run directory in use by another system is refused (lock: DIR.lock next to it).
 # NAC_LOCK=FILE: wait until no other system started with the same FILE runs.

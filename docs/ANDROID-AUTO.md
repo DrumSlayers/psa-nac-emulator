@@ -2,9 +2,6 @@
 
 The bench of [`android-auto/`](../android-auto/README.md) connects the NAC's real Android Auto service to the real Android Auto application, running in an Android emulator on the same PC. Two things must be in place.
 
-> [!NOTE]
-> Not re-run for 0.1.0: what this page reports as tried was last tried on 2026-12-24 and 2026-12-25, before the last changes to the project. If a command fails, please report it.
-
 ## 1. nac_unchained in the emulated system
 
 The service reaches the phone through the transport of feature 02 of [nac_unchained](https://github.com/Omelnyk55/nac_unchained), in place of the USB port. If the NAC you dumped did not have it:

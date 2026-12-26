@@ -2,9 +2,6 @@
 
 `conn_AndroidAutoProjection.out` (ARM, from your dump) runs under `qemu-arm` in a private root; the Android Auto application of an Android emulator plays the phone. Full session: video, touches, and your own libraries in the service.
 
-> [!NOTE]
-> Not re-run for 0.1.0: what this page reports as tried was last tried on 2026-12-24 and 2026-12-25, before the last changes to the project. If a command fails, please report it.
-
 From this folder (from the top of the repository: `./nac-emu android-auto …`):
 
 ```sh

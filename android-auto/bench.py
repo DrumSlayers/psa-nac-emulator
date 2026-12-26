@@ -502,7 +502,7 @@ def configure(svc, a):
     c = "Configuration"
     d = f"/Data/mnt-wt/public/efs/androidauto/{a.cert}"          # [android_auto_N] of openssl.cnf
     svc.call(c, "setCertificateConfiguration", "(sss)", (f"{d}/rcc.crt", f"{d}/ccc.crt", f"{d}/cpk.crt"))
-    svc.call(c, "setVehicleConfiguration", "(ssssi)", ("Peugeot", "508", "2019", "BANC0NAC508000001", 0))
+    svc.call(c, "setVehicleConfiguration", "(ssssi)", ("Peugeot", "508", "2019", "BENCHNAC508000001", 0))
     svc.call(c, "setHeadUnitConfiguration", "(sssss)", ("Continental", "NAC", "bench-pc-44.07.33.32", "44.07.33.32", "Peugeot"))
     svc.call(c, "setScreenConfiguration", "(iuu)", (res, width, height))     # also the touch screen size
     svc.call(c, "setMultipleVideoConfigurations", "qa(iuuiuuuu)", 1,
@@ -889,8 +889,8 @@ def main():
         lib = str(CLIMDIR / "bin/libnacu50clim.so")
         if not os.path.exists(lib):
             sys.exit(f"--climate: {lib} is missing (NAC_FEATURES: the directory that holds 50_AA_Climate)")
-        preload.insert(0 if a.climate_first else len(preload), lib)    # last is the order preload-sync.sh gives
-        a.climd = a.climd or str(CLIMDIR / "src/tests/faux_climd.py")
+        preload.insert(0 if a.climate_first else len(preload), lib)    # last, as the feature's installer orders them
+        a.climd = a.climd or str(CLIMDIR / "src/tests/fake_climd.py")
     if not a.no_tap:
         preload.append("/run/bench/libbench-tap.so")
     preload.append("/run/bench/libbench-service.so")

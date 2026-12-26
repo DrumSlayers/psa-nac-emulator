@@ -37,4 +37,4 @@
 - Logs: `RUN/bsi.log` (frames), `RUN/car.log` (microcontroller channels), `RUN/serial.log` (console).
 
 ## Android Auto
-The stock receiver starts in the guest, but no phone can be connected (no USB passthrough, no TCP transport).
+The stock receiver starts in the guest, but no phone can be connected (no USB passthrough, no TCP transport). Android Auto sessions are run on the bench (`../android-auto`), which shares the simulated car with the cockpit.

@@ -55,6 +55,14 @@ Quatre pages du panneau BSI, le calculateur de la voiture simulée : sa clim, le
 
 ![Panneau BSI : clim, options, réglages, alertes](docs/img/cockpit-bsi.webp)
 
+Android Auto dans le poste de conduite : le vrai service Android Auto du NAC face à l'application Android Auto d'un émulateur Android (aucun compte dessus ; la carte est celle de l'endroit où démarre l'émulateur). Les barres de clim de part et d'autre de l'image du téléphone sont dessinées par une fonction de clim qui n'est pas publiée ([NAC_FEATURES](#fonctions-facultatives--nac_features)) ; ici son « + » a été touché deux fois à l'écran, et le panneau BSI montre les appuis arrivant à la voiture simulée. Le combiné simulé, en vue navigation, affiche la carte que le téléphone envoie au combiné (fonction 06 de nac_unchained).
+
+![Poste de conduite avec Android Auto : la carte du téléphone, les barres de clim, le panneau BSI et la carte du téléphone sur le combiné](docs/img/cockpit-android-auto.webp)
+
+L'onglet Android Auto : l'état de la session, la musique envoyée au combiné sans téléphone, et les étapes du banc.
+
+![Onglet Android Auto du poste de conduite](docs/img/cockpit-android-auto-tab.webp)
+
 Une application à vous dans le menu d'usine ([`examples/menu-app`](examples/menu-app/README.md)) :
 
 | Votre bouton dans le menu Applications | Votre page |
@@ -110,7 +118,7 @@ Un seul dump, pour l'instant :
 
 Un autre micrologiciel, une autre taille d'écran ou une autre marque peuvent demander des changements. Certaines parties le disent elles-mêmes : le tactile du banc Android Auto utilise des adresses du binaire de ce micrologiciel et les vérifie avant de s'en servir. Les retours et les patchs pour d'autres versions sont les bienvenus.
 
-Lancés pour la 0.1.0, à partir d'un clone neuf et d'un dump : `setup`, `./nac-emu test`, les écrans d'usine seuls (`hmi`), le poste de conduite, la voiture simulée (`car`), les deux exemples, et le script de dump face à un faux NAC. **Pas relancés pour la 0.1.0** (derniers essais les 2026-12-24 et 2026-12-25, avant les derniers changements) : le banc Android Auto (`android-auto`), le système complet (`system`), `setup --mods`, `hmi --gpu`, `cluster-media`, `sensors` et la boîte à musique du poste de conduite.
+Relancés les 2026-12-25 et 2026-12-26, à partir d'un clone et d'un dump : `setup` et `setup --mods` (avec un dossier de fonction), `./nac-emu test`, les écrans d'usine seuls (`hmi`, et `hmi --gpu`), le poste de conduite avec sa boîte à musique et son bouton Reboot NAC, la voiture simulée (`car`), le banc Android Auto face à un émulateur Android (`android-auto/end_to_end.py`, qui demande la fonction de clim non publiée : 28 contrôles) et à travers le poste de conduite, le système complet (`system --mods` : démarrage, commandes dans le système, commandes de la voiture, un démon installé comme fonction), `cluster-media` (`test.py today`), `sensors`, les deux exemples, et le script de dump face à un faux NAC. **Pas relancés** : `system --light`, `--gpu` et `--net`, `android-auto/demo.py`, les cas `fix` et `carplay` de `cluster-media` (ils demandent une fonction non publiée), et les recettes de [docs/MODDING.md](docs/MODDING.md) telles qu'écrites.
 
 ## Démarrage rapide
 
@@ -254,6 +262,7 @@ Tout ce qui est extrait du dump, téléchargé ou compilé arrive dans `data/`, 
 - Pas de médias USB, pas de GPS, pas de caméras, pas d'aide au stationnement.
 - Dans le système complet, trois programmes d'usine qui attendent un matériel absent (`brsCore` pour le tuner radio, `DispMgrDaemon` pour la liaison de l'écran, `GenKit`) sont arrêtés 16 à 19 minutes après le démarrage, et les services du matériel absent sont coupés : un programme qui appelle l'un d'eux par D-Bus attend son erreur pendant 25 s ([system/README.md](system/README.md)).
 - Android Auto uniquement par le transport TCP de la fonction 02 de nac_unchained : ni USB, ni sans fil.
+- **Aucun téléphone ne peut encore se brancher au système complet (`system`).** Android Auto s'essaie au banc (`android-auto`, et l'onglet Android Auto du poste de conduite), une machine à part qui fait tourner le seul service Android Auto du NAC, avec la même voiture simulée.
 - Avec `hmi`, aucun démon d'usine derrière les pages (Bluetooth, Wi-Fi, profils, heure).
 - Le minutage n'est pas émulé : les vitesses et les délais sont ceux de qemu sur votre PC, pas ceux du NAC.
 

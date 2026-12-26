@@ -31,6 +31,6 @@ def cluster(self, seconds):      # acknowledges each whole frame as recorded
 test.Car.cluster = cluster
 with car:
     car.aal(); car.cluster(2)
-    car.play("Les Écorchés", "Des visages des figures", "Noir Désir"); car.cluster(4)
+    car.play("Les Éclairés", "Des routes et des ponts", "Vent Léger"); car.cluster(4)
     out = f"{nac.HERE}/build/{sys.argv[1]}-fb2"; shutil.rmtree(out, ignore_errors=True); shutil.copytree("/tmp/fb2", out)
     print(sys.argv[1], sorted(os.listdir(out)))

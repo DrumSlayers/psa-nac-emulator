@@ -2,8 +2,7 @@
 
 The whole head unit of your dump booted under `qemu-system-arm`, with its own systemd, its stock HMI and a simulated car. Tried with one dump: Peugeot 508 II, firmware 44.07.33.32. For everyday work the factory screens of [`../hmi`](../hmi/README.md) are ready in 20 to 45 s; this one, whose first page comes after 6 to 9 minutes (4 min 30 s with `--light`), is for what needs the real boot and every program of the NAC at once.
 
-> [!NOTE]
-> Not re-run for 0.1.0: what this page reports as tried was last tried on 2026-12-24 and 2026-12-25, before the last changes to the project. If a command fails, please report it.
+No phone can be connected to it yet (no USB, no Wi-Fi, no TCP transport): Android Auto is tried on the bench, [`../android-auto`](../android-auto/README.md).
 
 ```sh
 ./virtual-nac.sh                     # opens a window (scalable; mouse = finger)

@@ -13,7 +13,8 @@
 # DIR/ready is created once SensorFramework transmits (and the daemon, if any, is started).
 # Environment: ROOTFS (extracted NAC rootfs), CLIMD (an ARM daemon started as
 #   CLIMD --commands --socket DIR/climate.sock --log DIR/climd.log; default: nacu50-climd of the
-#   50_AA_Climate feature in NAC_FEATURES, when it is there; none otherwise).
+#   50_AA_Climate feature in NAC_FEATURES, when it is there; none otherwise), CLIMD_READ_ONLY (not empty: the
+#   daemon is started without --commands, it shows the climate and sends nothing).
 here=$(cd "$(dirname "$0")" && pwd) || exit 1
 home=$(dirname "$(readlink -f "$0")")/..        # the emulator, also when this script is run through a link
 rootfs=${ROOTFS:-$home/data/rootfs}
@@ -140,7 +141,8 @@ wait_up 'dbus-send --bus="$DBUS_SYSTEM_BUS_ADDRESS" --print-reply --dest=org.fre
 wait_up transmitting "SensorFramework's transmit thread"
 
 if [ -n "$climd" ]; then
-    $tied qemu-arm-static -L "$rootfs" -cpu cortex-a9 "$climd" --commands --socket "$run/climate.sock" --log "$run/climd.log" &
+    commands=--commands; [ -z "${CLIMD_READ_ONLY:-}" ] || commands=
+    $tied qemu-arm-static -L "$rootfs" -cpu cortex-a9 "$climd" $commands --socket "$run/climate.sock" --log "$run/climd.log" &
     daemon=$!
     echo $daemon > "$run/climd.pid"
 fi

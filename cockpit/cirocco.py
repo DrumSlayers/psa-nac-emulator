@@ -12,12 +12,13 @@ Bit positions: can-table.txt and usdt-table.txt. Scales and meaning of the codes
 See cirocco-notes.md for the list of what is proven / deduced / invented.
 """
 import math
+import re
 import sys
 import time
 from pathlib import Path
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import (QBrush, QFontDatabase, QColor, QConicalGradient, QFont, QImage, QLinearGradient, QPainter, QPainterPath,
+from PySide6.QtGui import (QBrush, QFontMetricsF, QFontDatabase, QColor, QConicalGradient, QFont, QImage, QLinearGradient, QPainter, QPainterPath,
                            QPen, QPixmap, QPolygonF, QRadialGradient)
 from PySide6.QtWidgets import QSizePolicy, QWidget
 
@@ -160,6 +161,7 @@ class Cirocco(QWidget):
         """`transport` of the long frames: "vuc" = whole payload (as /dev/vuc_can),
         "can" = 8-byte ISO-TP frames (capture of the real bus)."""
         super().__init__(parent)
+        _font(10)                                 # the car's fonts are loaded before the first picture, not during it
         if transport not in ("vuc", "can"):
             raise ValueError(transport)
         self.transport = transport
@@ -583,7 +585,7 @@ class Cirocco(QWidget):
             _text(p, 1480, 500, "--", 40, DIM)
         self._gauges(p, 70, 1850)
         self._top(p)
-        _text(p, 960, 225, "--" if speed is None else str(round(speed)), 138, WHITE, weight=QFont.Weight.ExtraLight)
+        _text(p, 960, 225, "--" if speed is None else str(round(speed)), 138, WHITE, weight=QFont.Weight.ExtraLight, face="speed")
         _text(p, 1085, 262, "km/h", 26, GREY, Qt.AlignmentFlag.AlignLeft)
         self._limit(p, 960, 350, 44)
         call = self.call()
@@ -619,7 +621,7 @@ class Cirocco(QWidget):
         self._gauges(p, 72, 1848)
         self._top(p, 50)
         speed = self._v("speed")
-        _text(p, 470, 300, "--" if speed is None else str(round(speed)), 150, WHITE, weight=QFont.Weight.ExtraLight)
+        _text(p, 470, 300, "--" if speed is None else str(round(speed)), 150, WHITE, weight=QFont.Weight.ExtraLight, face="speed")
         _text(p, 585, 342, "km/h", 26, GREY, Qt.AlignmentFlag.AlignLeft)
         _cruise_icon(p, 410, 445)
         self._limit(p, 552, 445, 46)
@@ -706,7 +708,7 @@ class Cirocco(QWidget):
         self._gauges(p, 62, 1858)
         self._top(p)
         speed = self._v("speed")
-        _text(p, 960, 250, "--" if speed is None else str(round(speed)), 170, WHITE, weight=QFont.Weight.ExtraLight)
+        _text(p, 960, 250, "--" if speed is None else str(round(speed)), 170, WHITE, weight=QFont.Weight.ExtraLight, face="speed")
         _text(p, 1100, 295, "km/h", 26, GREY, Qt.AlignmentFlag.AlignLeft)
         self._limit(p, 960, 405, 50)
         for name, cx in ((self._left, 410), (self._right, 1510)):
@@ -774,7 +776,7 @@ class Cirocco(QWidget):
         self._gauges(p, 70, 1850)
         self._top(p)
         speed = self._v("speed")
-        _text(p, 960, 310, "--" if speed is None else str(round(speed)), 280, WHITE, weight=QFont.Weight.Thin)
+        _text(p, 960, 310, "--" if speed is None else str(round(speed)), 280, WHITE, weight=QFont.Weight.ExtraLight, face="speed")
         _text(p, 1185, 385, "km/h", 34, GREY, Qt.AlignmentFlag.AlignLeft)
         self._limit(p, 960, 510, 52)
         g, call = self.guidance(), self.call()
@@ -792,7 +794,7 @@ class Cirocco(QWidget):
         v = self._v
         p.save()
         gear = self._gear()
-        _text(p, 960, y, gear, 56, RED if gear == "R" else WHITE)
+        _text(p, 960, y, gear, 56, RED if gear == "R" else WHITE, face="figures")
         for key, x, side in (("turn_left", 625, -1), ("turn_right", 1295, 1)):
             if v(key) and self._blink:
                 _turn_arrow(p, x, y, side)
@@ -949,26 +951,40 @@ def _tga(data):
 
 
 _FACTORY_FONTS = Path(__file__).resolve().parent.parent / "data/rootfs/usr/lib/fonts"
+# The cluster's typefaces as photos of the car show them, by the start of their file name in the dump (the rest of
+# the name is a version, which differs between firmwares): the large speed, other figures, words.
+_FACES = {"speed": "paulettecondensed_thin", "figures": "paulettecondensed_5", "text": "peugeotregular"}
 _families = None
 
 
-def _font(size, weight=QFont.Weight.Normal):
-    """The car's own typeface when the dump has it: the firmware's font files are read from data/rootfs at run
-    time, never copied into this project. Without them, a plain sans serif."""
+_VALUE = re.compile(r"[\d\s.,:/−\-•]+(km/h|km|m|°C|L/100|%)?")
+
+
+def _face(text):
+    """Figures for a value with or without its unit ("23456 km", "1/2", "10:30 • 12 km"), words for the rest: a
+    street or a track with a number in its name stays in the typeface of words."""
+    return "figures" if _VALUE.fullmatch(text) and any(c.isdigit() for c in text) else "text"
+
+
+def _font(size, weight=QFont.Weight.Normal, face="text"):
+    """A font of the car when the dump has it: the firmware's font files are read from data/rootfs at run time,
+    never copied into this project. Without them, a plain sans serif in the weight asked."""
     global _families
     if _families is None:
         _families = {}
-        found = sorted(f for f in _FACTORY_FONTS.glob("*.ttf") if f.name.lower().startswith("paulettecondensed"))
-        for path in found:                                 # names carry a version, which differs between firmwares
-            loaded = QFontDatabase.addApplicationFont(str(path))
-            if loaded >= 0:
-                _families["thin" if "thin" in path.name.lower() else "regular"] = \
-                    QFontDatabase.applicationFontFamilies(loaded)[0]
-        if "regular" not in _families:
-            print(f"cluster: no PAULETTEcondensed font in {_FACTORY_FONTS}, a plain sans serif is used",
-                  file=sys.stderr)
-    thin = weight <= QFont.Weight.Light
-    family = _families.get("thin" if thin else "regular") or _families.get("regular")
+        files = sorted(_FACTORY_FONTS.glob("*.ttf"))
+        for key, start in _FACES.items():
+            for path in files:
+                if path.name.lower().startswith(start):
+                    loaded = QFontDatabase.addApplicationFont(str(path))
+                    if loaded >= 0:
+                        _families[key] = QFontDatabase.applicationFontFamilies(loaded)[0]
+                        break
+        missing = [k for k in _FACES if k not in _families]
+        if missing:
+            print(f"cluster: no font of the car for {', '.join(missing)} in {_FACTORY_FONTS}, "
+                  "a plain sans serif is used", file=sys.stderr)
+    family = _families.get(face)
     font = QFont(family or "Inter")
     font.setStyleHint(QFont.StyleHint.SansSerif)
     font.setPixelSize(max(1, round(size)))
@@ -977,27 +993,48 @@ def _font(size, weight=QFont.Weight.Normal):
     return font
 
 
-def _text(p, x, y, text, size, color, align=Qt.AlignmentFlag.AlignHCenter, weight=QFont.Weight.Normal):
-    """Text vertically centred on y; x is the left edge, the right edge or the centre according to `align`."""
-    p.setFont(_font(size, weight))
+def _text(p, x, y, text, size, color, align=Qt.AlignmentFlag.AlignHCenter, weight=QFont.Weight.Normal, face=None):
+    """Text vertically centred on y; x is the left edge, the right edge or the centre according to `align`.
+    `face`: "speed", "figures" or "text"; by default what _face() says of the text."""
+    if face == "speed":
+        return _speed_figures(p, x, y, text, size, color, align)
+    p.setFont(_font(size, weight, face or _face(text)))
     p.setPen(color)
     box = 1800
     left = x if align == Qt.AlignmentFlag.AlignLeft else x - box if align == Qt.AlignmentFlag.AlignRight else x - box / 2
     p.drawText(QRectF(left, y - size, box, size * 2), align | Qt.AlignmentFlag.AlignVCenter, text)
 
 
-def _width(p, text, size):
-    p.setFont(_font(size))
+def _speed_figures(p, x, y, text, size, color, align):
+    """The large speed: the thin figures of the car, their outline drawn a little thicker (on photos the stroke is
+    between the thin and the regular form of the typeface). Drawn as a path, the same at every draw."""
+    font = _font(size, face="speed")
+    path = QPainterPath()
+    path.addText(0, 0, font, text)
+    box = path.boundingRect()
+    metrics = QFontMetricsF(font)
+    left = x if align == Qt.AlignmentFlag.AlignLeft else x - box.width() if align == Qt.AlignmentFlag.AlignRight \
+        else x - box.width() / 2
+    p.save()
+    p.translate(left - box.left(), y + (metrics.capHeight() or box.height()) / 2)
+    p.setPen(QPen(color, size * 0.022, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
+    p.setBrush(color)
+    p.drawPath(path)
+    p.restore()
+
+
+def _width(p, text, size, face=None):
+    p.setFont(_font(size, face=face or _face(text)))
     return p.fontMetrics().horizontalAdvance(text)
 
 
 def _elide(p, text, size, width):
-    p.setFont(_font(size))
+    p.setFont(_font(size, face=_face(text)))
     return p.fontMetrics().elidedText(text, Qt.TextElideMode.ElideRight, int(width))
 
 
 def _wrapped(p, rect, text, size, color):
-    p.setFont(_font(size))
+    p.setFont(_font(size, face=_face(text)))
     p.setPen(color)
     p.drawText(rect, Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop | Qt.TextFlag.TextWordWrap, text)
 
@@ -1063,7 +1100,7 @@ def _dial_face(p, cx, cy, labels, unit, unit_dx, red_from, minor, maximum):
         p.setPen(QPen(RED if red else QColor(236, 240, 255, 235 if long else 150), 3 if long else 2))
         p.drawLine(_polar(cx, cy, outer - 4, angle(i * minor)),
                    _polar(cx, cy, outer - (24 if long else 13), angle(i * minor)))
-    font = _font(35, QFont.Weight.Medium)
+    font = _font(35, QFont.Weight.Medium, "figures")
     font.setItalic(True)
     for value, a, label in labels:
         point = _polar(cx, cy, outer - 60, a)

@@ -55,6 +55,14 @@ Four pages of the BSI panel, the simulated car's computer: its climate, the opti
 
 ![BSI panel: climate, options, settings, alerts](docs/img/cockpit-bsi.webp)
 
+Android Auto in the cockpit: the NAC's real Android Auto service against the Android Auto application of an Android emulator (no account on it; the map is where the emulator starts). The climate bars on both sides of the phone's picture are drawn by a climate feature that is not published ([NAC_FEATURES](#optional-features-nac_features)); here its "+" was touched twice on the screen, and the BSI panel shows the presses reaching the simulated car. The simulated cluster, in its navigation view, shows the map the phone sends to the cluster (nac_unchained's feature 06).
+
+![Cockpit with Android Auto: the phone's map, the climate bars, the BSI panel and the phone's map on the cluster](docs/img/cockpit-android-auto.webp)
+
+The Android Auto tab: the state of the session, the music sent to the cluster without a phone, and the milestones of the bench.
+
+![Android Auto tab of the cockpit](docs/img/cockpit-android-auto-tab.webp)
+
 An application of your own in the factory menu ([`examples/menu-app`](examples/menu-app/README.md)):
 
 | Your own button in the Applications menu | Your own page |
@@ -110,7 +118,7 @@ One dump only, so far:
 
 Another firmware, screen size or brand may need changes. Some parts say so themselves: the touch of the Android Auto bench uses addresses of this firmware's binary and checks them before use. Reports and patches for other versions are welcome.
 
-Run for 0.1.0, from a fresh clone and a dump: `setup`, `./nac-emu test`, the factory screens alone (`hmi`), the cockpit, the simulated car (`car`), both examples, and the dump script against a stand-in for the NAC. **Not re-run for 0.1.0** (last tried on 2026-12-24 and 2026-12-25, before the last changes): the Android Auto bench (`android-auto`), the whole system (`system`), `setup --mods`, `hmi --gpu`, `cluster-media`, `sensors` and the music box of the cockpit.
+Run again on 2026-12-25 and 2026-12-26, from a clone and a dump: `setup` and `setup --mods` (with a feature folder), `./nac-emu test`, the factory screens alone (`hmi`, and `hmi --gpu`), the cockpit with its music box and its Reboot NAC button, the simulated car (`car`), the Android Auto bench against an Android emulator (`android-auto/end_to_end.py`, which needs the unpublished climate feature: 28 checks) and through the cockpit, the whole system (`system --mods`: start, commands in the guest, car commands, a daemon installed as a feature), `cluster-media` (`test.py today`), `sensors`, both examples, and the dump script against a stand-in for the NAC. **Not run again**: `system --light`, `--gpu` and `--net`, `android-auto/demo.py`, the `fix` and `carplay` cases of `cluster-media` (they need an unpublished feature), and the recipes of [docs/MODDING.md](docs/MODDING.md) as written.
 
 ## Quick start
 
@@ -254,10 +262,11 @@ Everything extracted from the dump, downloaded or compiled lands in `data/`, in 
 - No USB media, no GPS, no cameras, no parking aid.
 - In the whole system, three factory programs that wait for hardware which is not there (`brsCore` for the radio tuner, `DispMgrDaemon` for the display link, `GenKit`) are ended 16 to 19 minutes after the start, and the services of absent hardware are off: a program that calls one of them over D-Bus waits 25 s for its error ([system/README.md](system/README.md)).
 - Android Auto only through the TCP transport of nac_unchained's feature 02: no USB, no wireless.
+- **No phone can be connected to the whole system (`system`) yet.** Android Auto is tried on the bench (`android-auto`, and the cockpit's Android Auto tab), a machine apart that runs the NAC's Android Auto service alone, with the same simulated car.
 - In `hmi`, no factory daemon behind the pages (Bluetooth, Wi-Fi, profiles, time).
 - Timing is not emulated: speeds and delays are those of qemu on your PC, not those of the NAC.
 
-## Words
+## Glossary
 
 - **NAC**: the infotainment head unit of PSA / Stellantis cars, the unit this project emulates.
 - **BSI**: the body computer of the car; `car/bsi.py` plays it, with the climate.

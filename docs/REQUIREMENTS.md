@@ -32,7 +32,7 @@ sudo pacman -S --needed qemu-system-arm qemu-ui-gtk qemu-hw-display-virtio-gpu q
 # android-auto/: the Android SDK tools and an Android emulator, see ANDROID-AUTO.md
 ```
 
-Versions used: QEMU 11.1.4, uv 0.13, Python 3.14, PySide6 from the distribution.
+Versions used: QEMU 11.1 and 11.2, uv 0.13, Python 3.14, PySide6 from the distribution.
 
 ## Other distributions (not tested)
 

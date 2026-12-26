@@ -343,6 +343,16 @@ if __name__ == "__main__":
     stamp = f"{IMG}/initrd.modules"
     if "initrd" not in todo and (not os.path.exists(stamp) or open(stamp).read().split() != MODULES):
         todo.insert(0, "initrd")
+    # the image of a tree that was made again since (setup.sh --mods after deleting data/rootfs-mods), or of another
+    # folder of the same name, is made again: else the system would start what the image held before
+    tree = os.stat(ROOTFS)
+    tree = f"{os.path.realpath(ROOTFS)} {tree.st_ino} {tree.st_ctime_ns}"
+    tree_stamp = f"{IMG}/{ROOT_IMAGE}.tree"
+    if "rootfs" not in todo and (not os.path.exists(tree_stamp) or open(tree_stamp).read() != tree):
+        print(f"build: {ROOT_IMAGE} was made from another state of {ROOTFS}", flush=True)
+        todo.append("rootfs")
     for k in todo:
         print("build:", k, flush=True)
         steps[k][0]()
+        if k == "rootfs":
+            open(tree_stamp, "w").write(tree)

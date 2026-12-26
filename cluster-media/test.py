@@ -147,7 +147,7 @@ def run(fix):
         car.aal()
         car.cluster(1)
 
-        one = ("Les Écorchés", "Des visages des figures", "Noir Désir")
+        one = ("Les Éclairés", "Des routes et des ponts", "Vent Léger")
         art = car.play(*one)
         report("track with accents and cover")
         if fix:
@@ -180,7 +180,7 @@ def run(fix):
                   f"previous title {on_lvds(two[0])[0]}")
             check("title over 123 bytes dropped by the export client", not on_lvds(utf8_cut(long[0], 40))[0])
 
-        three = ("Podcast 12", "Les Pieds sur terre", "")
+        three = ("Podcast 12", "Les Routes du matin", "")
         car.play(*three, cover=False)
         report("missing artist, no cover")
         if fix:

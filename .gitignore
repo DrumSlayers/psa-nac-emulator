@@ -1,6 +1,6 @@
 # Everything below is made on your PC by setup.sh: extracted from your dump, downloaded or compiled.
 # None of it may be committed: the dump holds proprietary software and data of your car.
-/data/
+/data
 /features
 run/
 run.lock

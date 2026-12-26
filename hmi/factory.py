@@ -323,7 +323,7 @@ class Factory:
             with open(f"/proc/{holder}/cmdline", "rb") as f:
                 return f.read().startswith(b"/host/qemu\0")
         self.wait_for("sandbox", mounted)
-        if settings:        # the "Voiture" tab reads the virtual car as the factory programs do
+        if settings:        # the car tab of the settings feature (not published) reads the virtual car as the factory programs do
             self.spawn("card", inside(holder, [f"{SETTINGS}/nacu51-card"],
                                       {"DBUS_SYSTEM_BUS_ADDRESS": ENV["DBUS_SYSTEM_BUS_ADDRESS"]}))
         for number, command in enumerate(commands, 1):
