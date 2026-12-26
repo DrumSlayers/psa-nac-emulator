@@ -10,6 +10,7 @@ import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from pathlib import Path
@@ -18,6 +19,7 @@ os.environ["QT_QPA_PLATFORM"] = "offscreen"
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
+from PySide6.QtGui import QImage  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
 import screens  # noqa: E402
@@ -217,6 +219,32 @@ class Phone(unittest.TestCase):
         aa.map_image.connect(self.maps.append)
         self.addCleanup(aa.stop)
         return aa
+
+    def test_only_the_latest_picture_waits_for_the_window(self):
+        """Pictures offered by a decoding thread while the window is busy: one delivery, of the last one; then
+        the next ones arrive again, and "no map" is delivered as such."""
+        aa = self.phone()
+        aa.proc, taken = object(), []                 # a session is on, as far as _new_screen can tell
+        self.addCleanup(lambda: setattr(aa, "proc", None))
+        aa.image.connect(taken.append)
+        a, b, c = (QImage(4, 4, QImage.Format.Format_RGB32) for _ in range(3))
+        for colour, picture in zip((1, 2, 3), (a, b, c)):
+            picture.fill(colour)
+        aa._offer("screen", aa._screen, a)
+        wait_until(lambda: taken, 2)
+        self.assertEqual(taken, [a])
+        thread = threading.Thread(target=lambda: [aa._offer("screen", aa._screen, p) for p in (b, c)])
+        thread.start()
+        thread.join()                                 # the window was busy meanwhile
+        wait_until(lambda: len(taken) > 1, 2)
+        self.assertEqual(taken, [a, c])
+        aa._offer("map", aa._map, a)
+        aa._offer("map", aa._map, None)
+        wait_until(lambda: self.maps, 2)
+        self.assertEqual(self.maps, [None])
+        aa._offer("map", aa._map, b)
+        wait_until(lambda: len(self.maps) > 1, 2)
+        self.assertEqual(self.maps, [None, b])
 
     def test_plug_shows_picture_and_map_then_unplug_clears_them(self):
         aa = self.phone()
