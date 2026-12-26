@@ -2,6 +2,10 @@
 
 Versions follow [semantic versioning](https://semver.org); the number is in the file `VERSION` and `./nac-emu version` prints it. Before 1.0.0, commands, file names and the dump's format may still change between minor versions.
 
+## Unreleased
+
+- Documentation: what the READMEs listed as "not run again" was run on the commit of 0.1.2 (`system --light`, `--gpu` and `--net`, `android-auto/demo.py`, the recipes of docs/MODDING.md as written, the `fix` and `carplay` cases of `cluster-media`), and the list says so. No command had to be corrected.
+
 ## 0.1.2 (2026-12-26)
 
 The phone's route on the cluster.

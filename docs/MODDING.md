@@ -1,6 +1,6 @@
 # Developing a NAC mod with the emulator
 
-Run with the dump of a Peugeot 508 II (firmware 44.07.33.32): recipes 1 to 4 and 7, the Android Auto one without a phone; in recipe 5 the replay was run with a hand-made file, since the recorder needs a car. Not run as written: the car lines of recipe 4, and recipe 8. Commands are given from the root of the repository, after `./nac-emu setup DUMP`.
+All nine recipes were run as written on 2026-12-26 (the commit of 0.1.2), in a fresh clone, with the dump of a Peugeot 508 II (firmware 44.07.33.32): recipe 7 without a phone (`--no-phone`); recipe 5 with a hand-made file, since the recorder needs a car; recipe 9 in the work tree, which already had the system's image. Commands are given from the root of the repository, after `./nac-emu setup DUMP`.
 
 A mod that works here was tried against the real programs of your firmware, not against the real hardware: timing, the graphics chip, sound, the radio and the networks of the car are not emulated. Try it parked before you trust it.
 
