@@ -38,7 +38,11 @@ def wait_ready(run):
     while not os.path.exists(f"{run}/qmp-ready.sock"):
         time.sleep(1)
     qmp, shot = QMP(run, "qmp-ready.sock"), f"{run}/ready.ppm"
+    end = time.monotonic() + 3600
     while True:
+        if time.monotonic() > end:              # a system that never draws: no screen capture every 10 s for ever
+            print("not ready after an hour: the left side panel was never drawn; no longer watched", flush=True)
+            return
         time.sleep(10)
         qmp.cmd("screendump", filename=shot)
         with open(shot, "rb") as f:

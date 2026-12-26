@@ -644,8 +644,12 @@ class AllSignalsPage(QWidget):
             pass
         self.load()
 
+    def showEvent(self, event):
+        super().showEvent(event)
+        self.load()
+
     def load(self):
-        if self.table.state() == QAbstractItemView.EditingState:
+        if not self.isVisible() or self.table.state() == QAbstractItemView.EditingState:
             return
         self.loading = True
         for r, row_ in enumerate(self.rows):

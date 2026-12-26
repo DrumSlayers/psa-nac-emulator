@@ -125,7 +125,7 @@ bsi=$!
 echo $bsi > "$run/bsi.pid"
 
 wait_up() {
-    for _ in {1..200}; do
+    for _ in {1..600}; do                       # 30 s: on a loaded PC SensorFramework took more than 10
         eval "$1" && return 0
         [ -z "$stopping" ] || finish 0
         sleep 0.05

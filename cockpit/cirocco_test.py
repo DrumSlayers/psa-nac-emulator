@@ -20,7 +20,7 @@ import cirocco
 import signals
 
 APP = QApplication.instance() or QApplication([])
-PNG = Path(os.environ.get("CIROCCO_PNG", "/tmp/cirocco-test"))
+PNG = Path(os.environ.get("CIROCCO_PNG") or Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp")) / "nac-emu-cirocco-test")
 BENCH_LOG = HERE.parent / "system/run/bsi.log"
 
 

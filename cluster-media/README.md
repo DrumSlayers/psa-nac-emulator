@@ -12,6 +12,6 @@ python3 test.py today # what leaves for an Android Auto track with the factory p
 
 From this folder; `setup.sh` runs `make erg tools` for you.
 
-`test.py fix` and `make all` need a `52_AA_Cluster_Music` feature in `$NAC_FEATURES`. That feature is not published ([NAC_FEATURES](../README.md#optional-features-nac_features)); without it they do not apply.
+`test.py` without a word runs `today`, `fix` and `carplay`, about three minutes. `test.py fix`, `test.py carplay` and `make all` need a `52_AA_Cluster_Music` feature in `$NAC_FEATURES`. That feature is not published ([NAC_FEATURES](../README.md#optional-features-nac_features)); without it they do not apply.
 
 `PCL_ERG_LOG=1` in the environment of a program makes `pcl_erg.so` write each read of the coding to its error output.

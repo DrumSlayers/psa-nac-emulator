@@ -78,6 +78,8 @@ class NacMusic(QObject):
         title, artist, album = (" ".join(t.split()) for t in texts)
         if cover:                                # the car has its own /tmp: a copy in RUN
             self._covers += 1                    # a path already sent would not be read again
+            for old in self.run.glob("cover-*"):     # the copy of the track before: the car has read it
+                old.unlink(missing_ok=True)
             copy = self.run / f"cover-{self._covers}{Path(cover).suffix}"
             try:
                 shutil.copyfile(cover, copy)

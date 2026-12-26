@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Licences of the files that cannot carry a header of their own (https://reuse.software).
+version = 1
+
+[[annotations]]
+path = ["cockpit/can-table.txt", "cockpit/usdt-table.txt"]
+SPDX-FileCopyrightText = "DrumSlayer; signal names from PSA-RE (https://github.com/prototux/PSA-RE)"
+SPDX-License-Identifier = "GPL-3.0-or-later AND Apache-2.0"
+
+[[annotations]]
+path = ["car/profile.txt", "android-auto/dbus.conf", "system/guest/**/*.conf", "VERSION", ".gitignore", "docs/img/*.webp", "**/*.md"]
+SPDX-FileCopyrightText = "DrumSlayer"
+SPDX-License-Identifier = "GPL-3.0-or-later"

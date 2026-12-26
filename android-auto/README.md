@@ -61,7 +61,7 @@ The touch goes through the `wl_touch` down/up functions of the service itself (`
 | `phone-N.png`, `logcat.txt` | screen of the phone, lines `GH.*` / `CAR.*` |
 | `command.txt` | the exact `bwrap … qemu …` line |
 
-In a long session (`--interactive`) these files stop growing at `BENCH_KEEP_MB` (32 MB by default); `bench.log`, the lines of the console, does not. `frames.log`, `tmp/bench-tap.log`, `service.log` and the logs of the features (`tmp/nacu*.log`) go to `NAME.1` each time they pass it, so their last 32 to 64 MB are kept; `service.log`, which the service keeps open, is copied then emptied, and what the service writes in the instant between the two is lost (none in a trial at 2000 lines a second). `video.h264` keeps the first 32 MB of the session; `live.h264` is replaced past 32 MB by a new file that starts with the codec configuration, the pictures after it refer to the ones before (one keyframe per session: a reader keeps its decoder, as the cockpit does). A picture (`shot`, end of cycle) comes from a decoder fed all along, so it never needs the stream from its start.
+In a long session (`--interactive`) the files of a session stop growing at `BENCH_KEEP_MB` (32 MB by default), each in its own way, which the comments of `bench.py` describe (`KEEP`); only `bench.log`, the lines of the console, keeps growing.
 
 `BENCH_STRACE=1 ./bench.py …`: system calls of the service in `service.log`. `--env LIBUSB_DEBUG=4` and the like pass variables to the service.
 

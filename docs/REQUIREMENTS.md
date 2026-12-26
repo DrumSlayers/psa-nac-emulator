@@ -57,3 +57,5 @@ Debian's glibc and Mesa replace the NAC's glibc 2.18 and its Vivante graphics li
 ## Building for the NAC
 
 `tools/zig cc -target arm-linux-gnueabihf.2.18 -mcpu=cortex_a9 … -Wl,-z,lazy`. Without `-Wl,-z,lazy`, some files make the NAC's loader (glibc 2.18) crash; seen under qemu.
+
+What `setup.sh` downloads, and how it is checked: the Debian packages come from a frozen snapshot (`snapshot.debian.org`) and each one is checked against the SHA-256 of that snapshot's package index; the index itself, the two Python packages (`ziglang==0.17.1`, `av==19.1.0`, fixed versions without hashes) and nac_unchained (a fixed tag) are only protected by HTTPS.

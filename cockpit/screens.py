@@ -85,6 +85,8 @@ class Follower:
                 self.file = open(self.path, "rb")
                 if self.last and stat.st_size > self.last:
                     self.file.seek(stat.st_size - self.last)
+            if self.last and stat.st_size - self.file.tell() > self.last:       # a view that was not looked at
+                self.file.seek(stat.st_size - self.last)
             return self.file.read(), fresh
         except FileNotFoundError:
             self.close()
@@ -551,8 +553,8 @@ class AaBench(QObject):
     image = Signal(QImage)
     map_image = Signal(object)
     changed = Signal()
-    _screen = Signal(object)                      # from the decoding threads to the interface thread
-    _map = Signal(object)
+    _screen = Signal()                            # from the decoding threads to the interface thread: see _offer
+    _map = Signal()
 
     def __init__(self, bus, run=BENCH_DIR / "run/cockpit", command=None, preflight=None, parent=None):
         super().__init__(parent)
@@ -565,8 +567,11 @@ class AaBench(QObject):
         self.timer = QTimer(self, interval=100, timeout=self.poll)
         self.deadline, self.produced = 0.0, 0.0
         self.quit, self.threads = threading.Event(), []
-        self._screen.connect(self._new_screen, Qt.QueuedConnection)
-        self._map.connect(self._new_map, Qt.QueuedConnection)
+        # a picture is 4 MB and the phone sends 30 a second: while the interface thread is busy (a stop waits up to
+        # 25 s) only the latest one is kept, not a queue of them
+        self._slot, self._latest, self._waiting = threading.Lock(), {}, set()
+        self._screen.connect(lambda: self._take("screen", self._new_screen), Qt.QueuedConnection)
+        self._map.connect(lambda: self._take("map", self._new_map), Qt.QueuedConnection)
 
     def _set(self, state, message):
         if (state, message) != (self.state, self.message):
@@ -640,7 +645,7 @@ class AaBench(QObject):
                 unit, buf = buf[4:4 + n], buf[4 + n:]
                 last = decode(codec, unit) or last
             if last is not None:
-                self._screen.emit(crop(last, 0, max(0, (last.height - HEIGHT) // 2), WIDTH, HEIGHT))
+                self._offer("screen", self._screen, crop(last, 0, max(0, (last.height - HEIGHT) // 2), WIDTH, HEIGHT))
         live.close()
 
     def _read_map(self, quit):
@@ -678,14 +683,29 @@ class AaBench(QObject):
                 if not unit:
                     break
                 if (frame := decode(codec, unit)) is not None:
-                    self._map.emit(crop(frame, *MAP_CROP))
+                    self._offer("map", self._map, crop(frame, *MAP_CROP))
             link.close()
-            self._map.emit(None)
+            self._offer("map", self._map, None)
         if server:
             server.close()
 
+    def _offer(self, key, signal, picture):
+        """From a decoding thread: the picture replaces the one not yet taken; one signal per picture taken."""
+        with self._slot:
+            self._latest[key] = picture
+            if key in self._waiting:
+                return
+            self._waiting.add(key)
+        signal.emit()
+
+    def _take(self, key, use):
+        with self._slot:
+            self._waiting.discard(key)
+            picture = self._latest.pop(key, None)
+        use(picture)
+
     def _new_screen(self, picture):
-        if self.proc is None or self.state == "unplugging":
+        if picture is None or self.proc is None or self.state == "unplugging":
             return
         self.picture, self.produced = picture, time.monotonic()
         self._set("connected", "Android Auto connected")
@@ -706,8 +726,10 @@ class AaBench(QObject):
         self.deadline = time.monotonic() + 30
         try:
             fd = os.open(self.run / "ctl", os.O_WRONLY | os.O_NONBLOCK)
-            os.write(fd, b"quit\n")
-            os.close(fd)
+            try:
+                os.write(fd, b"quit\n")
+            finally:
+                os.close(fd)
         except OSError:                           # the session is not there yet
             os.killpg(self.proc.pid, signal.SIGTERM)
         self._set("unplugging", "unplugging…")

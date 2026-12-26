@@ -179,10 +179,11 @@ class Demo(QWidget):
         # leftovers of the previous session: the window would follow them and the picture would stay frozen
         for old in (RUN / "live.h264", CLIMATE / "bsi.log", CLIMATE / "climate.sock"):
             old.unlink(missing_ok=True)
+        (HERE / "run").mkdir(exist_ok=True)
         self.bench = subprocess.Popen(
             [str(HERE / "bench.py"), "--climate", "--list", "06+02", "--label", "demo", "--interactive", "--live",
              "--climd", str(HERE / "climd-chain.sh")],
-            stdout=open("/tmp/demo-bench.log", "w"), stderr=subprocess.STDOUT, start_new_session=True)
+            stdout=open(HERE / "run" / "demo-console.log", "w"), stderr=subprocess.STDOUT, start_new_session=True)
         self.started = time.time()
         self.timer = QTimer(self, interval=33, timeout=self.poll)
         self.timer.start()
@@ -218,7 +219,7 @@ class Demo(QWidget):
     def poll(self):
         self.screen.poll()
         if self.bench.poll() is not None and not self.done:
-            self.screen.image, self.screen.text = None, "The virtual NAC has stopped: see /tmp/demo-bench.log"
+            self.screen.image, self.screen.text = None, "The virtual NAC has stopped: see run/demo-console.log"
             self.screen.update()
             return
         if self.car is None and (CLIMATE / "climate.sock").exists() and (CLIMATE / "climate.sock").stat().st_mtime > self.started:

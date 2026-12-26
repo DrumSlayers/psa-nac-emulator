@@ -21,6 +21,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 RUN = HERE / "run" / "chain"
 CLIMATE = RUN / "tmp/climate"
+BENCH_OUT = RUN.parent / "chain-console.log"       # what bench.py prints; bench.py empties RUN itself
 L_UP, L_VALUE, L_DOWN = (60, 257), (60, 348), (60, 436)
 R_UP, R_DOWN, FAN_UP, FAN_DOWN = (1860, 257), (1860, 436), (60, 544), (60, 724)
 DIRECTION, AC = (60, 826), (1860, 553)
@@ -130,19 +131,20 @@ def shot(name):
 
 
 def main():
-    log = open("/tmp/bench-chain.log", "w")
+    RUN.mkdir(parents=True, exist_ok=True)
+    log = open(BENCH_OUT, "w")
     p = subprocess.Popen([str(HERE / "bench.py"), "--climate", "--list", "06+02", "--label", "chain", "--interactive",
                           "--climd", str(HERE / "climd-chain.sh")], stdout=log, stderr=subprocess.STDOUT)
     try:
         end = time.time() + 150
         while time.time() < end and p.poll() is None:
-            text = open("/tmp/bench-chain.log").read()
+            text = open(BENCH_OUT).read()
             if "commands: echo" in text and re.search(r"video", text, re.I) and (CLIMATE / "climate.sock").exists() \
                     and "opened channel" in library():
                 break
             time.sleep(0.5)
         else:
-            sys.exit("no session:\n" + open("/tmp/bench-chain.log").read()[-3000:])
+            sys.exit("no session:\n" + open(BENCH_OUT).read()[-3000:])
         print("Android Auto:", "screen shown" if android_auto_ready() else "no first-start line within 90 s, "
               "carrying on", flush=True)
         time.sleep(6)

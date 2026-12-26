@@ -153,6 +153,8 @@ class Cockpit(QMainWindow):
         self.music = NacMusic(self.factory, self)
         self.music.lvds_object.connect(self.bus.lvds)
         self.mode, self.closed, self._keys = "auto", False, None
+        self._restart, self._to_system = None, False          # Reboot NAC: what starts again, and its screen
+        self._restart_timer = QTimer(self, singleShot=True, timeout=self._start_again)
         self.left_aa = False                      # a piano key left Android Auto for a page of the NAC
 
         # ---- central column: status, screen, controls
@@ -277,9 +279,18 @@ class Cockpit(QMainWindow):
     def reboot_nac(self):
         """Stops the NAC in use and starts it again: the whole system when it is the one shown, else the factory
         screens. The simulated car keeps running, as the car does when the NAC restarts."""
-        nac = self.nac if self.mode == "system" else self.factory
-        nac.stop()
-        QTimer.singleShot(1500, nac.start)
+        whole = self.mode == "system"
+        nac = self.nac if whole else self.factory
+        nac.stop()                                # the whole system stopped: sync() goes back to the automatic screen
+        self._restart = nac, whole
+        self._restart_timer.start(1500)
+
+    def _start_again(self):
+        nac, whole = self._restart
+        if self.closed:
+            return
+        nac.start()
+        self._to_system = whole                   # shown again as soon as it runs: sync()
 
     def set_mode(self, mode):
         self.mode, self.left_aa = mode, False
@@ -299,6 +310,10 @@ class Cockpit(QMainWindow):
             self.left_aa = False
         full = self.nac.running()
         self.choices["system"].setVisible(full)
+        if full and self._to_system:
+            self._to_system = False
+            self.set_mode("system")
+            return
         if self.mode == "system" and not full:
             self.set_mode("auto")
             return
@@ -353,6 +368,7 @@ class Cockpit(QMainWindow):
         if not self.closed:
             self.closed = True
             self.ticker.stop()
+            self._restart_timer.stop()
             self.hide()
             self.cluster_dock.hide()
             self.bus_panel.set_recording(False)
