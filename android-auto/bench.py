@@ -904,8 +904,8 @@ def main():
     preload.append("/run/bench/libbench-service.so")
 
     label = a.label or ("climate-first_" if a.climate_first else "climate_" if a.climate else "") + a.list
-    if not re.fullmatch(r"[\w.-]+", label) or label in (".", ".."):
-        sys.exit(f"--label {label!r}: a plain name is expected (letters, digits, '_', '-', '.'): its folder in run/ is emptied")
+    if not re.fullmatch(r"[\w.+-]+", label) or label in (".", ".."):
+        sys.exit(f"--label {label!r}: a plain name is expected (letters, digits, '_', '-', '+', '.'): its folder in run/ is emptied")
     run = HERE / "run" / label
     shutil.rmtree(run, ignore_errors=True)
     (run / "tmp").mkdir(parents=True)

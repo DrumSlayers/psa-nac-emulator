@@ -2,6 +2,11 @@
 
 Versions follow [semantic versioning](https://semver.org); the number is in the file `VERSION` and `./nac-emu version` prints it. Before 1.0.0, commands, file names and the dump's format may still change between minor versions.
 
+## Unreleased
+
+- **`android-auto` without `--label` runs again**: the bench refused the name it gives itself, `06+02`, and stopped at once, also with the command of docs/ANDROID-AUTO.md that checks the bench without a phone. The cockpit was not concerned: it names its run.
+- **`setup --mods` works on a dump without nac_unchained's feature 06**: that feature makes keys at its first installation, and `tools/nac-shell.sh` gave the installer no `/dev/urandom`, so the whole step failed. A dump that already had the feature kept its keys and did not show it.
+
 ## 0.1.3 (2026-12-26)
 
 Documentation only; the programs are those of 0.1.2.
