@@ -2,12 +2,16 @@
 
 Versions follow [semantic versioning](https://semver.org); the number is in the file `VERSION` and `./nac-emu version` prints it. Before 1.0.0, commands, file names and the dump's format may still change between minor versions.
 
-## Unreleased
+## 0.1.4 (2026-12-27)
+
+`setup --mods` failed on a dump without feature 06 of nac_unchained: if it did for you, run it again with this version.
 
 - **`android-auto` without `--label` runs again**: the bench refused the name it gives itself, `06+02`, and stopped at once, also with the command of docs/ANDROID-AUTO.md that checks the bench without a phone. The cockpit was not concerned: it names its run.
 - **`setup --mods` works on a dump without nac_unchained's feature 06**: that feature makes keys at its first installation, and `tools/nac-shell.sh` gave the installer no `/dev/urandom`, so the whole step failed. A dump that already had the feature kept its keys and did not show it.
 - **`setup --mods` no longer answers for the car** when nac_unchained's feature 06 asks which cluster it has: the settings of the dump stay, `NACU_BASE` answers. It always answered 1, which means another car in nac_unchained 2.0. Version 1.6 remains the default; what was tried with 2.0 is in docs/ANDROID-AUTO.md.
 - **The cockpit cuts the phone's cluster map as the installed feature 06 says** (`CROP_FULL` or `SRC_FULL` of its config), no longer always as 1.6 does.
+
+Run for 0.1.4: `./nac-emu test`, `setup` and `setup --mods` from a fresh clone, the Android Auto bench without a phone. The dump without feature 06 was imitated by removing the feature from a dump that had it. Not run again: a session with a phone, the whole system.
 
 ## 0.1.3 (2026-12-26)
 
