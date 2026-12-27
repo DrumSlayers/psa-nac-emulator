@@ -216,7 +216,7 @@ Certaines sections des README des dossiers utilisent trois fonctions : `50_AA_Cl
 | `NAC_NET_PORTS` | `system --net` | `5288` | ports TCP du PC qui mènent au NAC, sous la forme `PORT` ou `PC_PORT:NAC_PORT` |
 | `NAC_LOCK` | `system` | non définie | un fichier : un démarrage attend qu'aucun autre système lancé avec le même fichier ne tourne |
 | `NAC_GPU` | `hmi`, `cockpit` | non définie | `1` : les écrans d'usine dessinent avec la carte graphique du PC, comme `hmi --gpu` |
-| `NACU_REF`, `NACU_FEATURES`, `NACU_THEN` | `setup --mods` | version 1.6 ; `01 02 03 05 06 07 10` ; aucune | version et fonctions de nac_unchained, commande lancée après ses installeurs |
+| `NACU_REF`, `NACU_FEATURES`, `NACU_BASE`, `NACU_THEN` | `setup --mods` | version 1.6 ; `01 02 03 05 06 07 10` ; aucune ; aucune | version et fonctions de nac_unchained, réponse à la question de la fonction 06 sur le combiné de la voiture, commande lancée après ses installeurs ([docs/ANDROID-AUTO.md](docs/ANDROID-AUTO.md)) |
 | `ANDROID_HOME` | `android-auto`, `cockpit` | `~/Android/Sdk` | où `adb` est cherché (`platform-tools/`) quand il n'est pas dans le `PATH` |
 | `BENCH_SERIAL` | `android-auto`, `cockpit` | `emulator-5580` | le téléphone auquel `adb` parle |
 | `PCL_ERG_LOG` | `cluster-media/erg/pcl_erg.so` (`hmi`, `system`) | non définie | définie : chaque lecture du codage est écrite sur la sortie d'erreur du programme |

@@ -246,6 +246,17 @@ class Phone(unittest.TestCase):
         wait_until(lambda: len(self.maps) > 1, 2)
         self.assertEqual(self.maps, [None, b])
 
+    def test_part_of_the_map_comes_from_the_installed_feature(self):
+        config = self.dir / "nac/opt/nac-unchained/features/06-aa-cluster-map/config"
+        self.assertEqual(screens.map_crop(self.dir / "nac"), screens.MAP_CROP)        # no feature 06
+        config.parent.mkdir(parents=True)
+        for text, part in (("SRC_FULL=0,62,800,354\n", (0, 62, 800, 354)),
+                           ("#CROP_FULL=0,1,8,2\nSIZE_FULL=auto\n", screens.MAP_CROP),
+                           ("CROP_FULL=auto\n", screens.MAP_CROP),
+                           ("CROP_FULL=0,160,800,314   # 508\r\nCROP_FULL_ROUTE=0,148,800,314\r\n", (0, 160, 800, 314))):
+            config.write_text(text)
+            self.assertEqual(screens.map_crop(self.dir / "nac"), part, text)
+
     def test_turns_of_the_phone(self):
         """The turn file feature 06 writes in the service's /tmp: read when it changes, not while half written."""
         self.assertEqual(screens.phone_turns("seq 7\npid 2\nstatus 0\ncalc 1\nmapped 0\ndvis 1\ndbar 0\npict 5 1\n"

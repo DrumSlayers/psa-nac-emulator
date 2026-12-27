@@ -10,7 +10,9 @@
 # Run it again after an interruption: finished steps are kept. Redo a step: delete what it made, run again.
 # For --mods: NACU_REF (commit or tag of nac_unchained, default 1.6), NACU_FEATURES (numbers given to its
 # installer, default "01 02 03 05 06 07 10"), NACU_THEN (shell command run in the NAC, in the folder of the
-# packages, after the installers), NAC_FEATURES (folder holding 51_Settings_App, for its page in hmi/).
+# packages, after the installers), NAC_FEATURES (folder holding 51_Settings_App, for its page in hmi/), NACU_BASE
+# (answer to feature 06's question about the car's cluster; its numbers are not those of the same cars in 1.6 and in
+# 2.0. Default, none: the settings of the dump stay, else the installer's own).
 # Guides: README.md, docs/DUMP.md, docs/MODDING.md
 set -euo pipefail
 E=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -124,10 +126,11 @@ rootfs_mods() {
         numbers+=" $(basename "$f" | cut -c1-2)"
     done
     "$E/tools/nac-shell.sh" "$T" "cd /var/temp/NAC_UNCHAINED &&
-        printf 'y\n1\n' | NACU_ASK_FEATURES=1 sh install-all.sh $numbers &&
+        printf 'y\n%s\n' '${NACU_BASE:-}' | NACU_ASK_FEATURES=1 sh install-all.sh $numbers &&
         { ${NACU_THEN:-:}; } &&
         { [ ! -e /opt/nac-unchained/boot-apply.sh ] || sh /opt/nac-unchained/boot-apply.sh; }" \
         > "$D/rootfs-mods.log" 2>&1 || die "installation in data/rootfs-mods failed: see data/rootfs-mods.log"
+    ! grep "not one of the answers" "$D/rootfs-mods.log" >&2 || die "NACU_BASE: see the question in data/rootfs-mods.log"
 }
 
 case ${1:-} in
@@ -156,7 +159,7 @@ case ${1:-} in
         fi
         say "ready: data/rootfs-mods (installer's output: data/rootfs-mods.log)"
         exit ;;
-    '' | -*) sed -n '3,14p' "$0"; exit 2 ;;
+    '' | -*) sed -n '3,16p' "$0"; exit 2 ;;
 esac
 
 DUMP=$(realpath "$1")

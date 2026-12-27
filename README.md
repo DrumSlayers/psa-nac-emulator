@@ -216,7 +216,7 @@ Some sections of the folder READMEs use three features: `50_AA_Climate`, `51_Set
 | `NAC_NET_PORTS` | `system --net` | `5288` | TCP ports of the PC that lead to the NAC, as `PORT` or `PC_PORT:NAC_PORT` |
 | `NAC_LOCK` | `system` | unset | a file: a start waits until no other system started with the same file runs |
 | `NAC_GPU` | `hmi`, `cockpit` | unset | `1`: the factory screens draw with the PC's graphics card, as `hmi --gpu` |
-| `NACU_REF`, `NACU_FEATURES`, `NACU_THEN` | `setup --mods` | version 1.6; `01 02 03 05 06 07 10`; none | version and features of nac_unchained, a command run after its installers |
+| `NACU_REF`, `NACU_FEATURES`, `NACU_BASE`, `NACU_THEN` | `setup --mods` | version 1.6; `01 02 03 05 06 07 10`; none; none | version and features of nac_unchained, the answer to feature 06's question about the car's cluster, a command run after its installers ([docs/ANDROID-AUTO.md](docs/ANDROID-AUTO.md)) |
 | `ANDROID_HOME` | `android-auto`, `cockpit` | `~/Android/Sdk` | where `adb` is looked for (`platform-tools/`) when it is not in `PATH` |
 | `BENCH_SERIAL` | `android-auto`, `cockpit` | `emulator-5580` | the phone `adb` talks to |
 | `PCL_ERG_LOG` | `cluster-media/erg/pcl_erg.so` (`hmi`, `system`) | unset | set: each read of the coding is written to the program's error output |

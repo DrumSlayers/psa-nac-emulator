@@ -10,6 +10,7 @@ threads.
 """
 import mmap
 import os
+import re
 import shutil
 import signal
 import struct
@@ -35,7 +36,7 @@ ADB = shutil.which("adb") or os.path.join(os.environ.get("ANDROID_HOME", os.path
                                           "platform-tools/adb")
 SERIAL = os.environ.get("BENCH_SERIAL", "emulator-5580")
 WIDTH, HEIGHT = 1920, 720
-MAP_CROP = (0, 80, 800, 396)          # part of the 800x480 picture feature 06 shows: SRC_FULL of its config
+MAP_CROP = (0, 80, 800, 396)          # part of the 800x480 picture feature 06 shows when its config names none
 sys.path.insert(0, str(BENCH_DIR))
 
 
@@ -545,6 +546,21 @@ def crop(frame, x, y, w, h):
     return QImage(memoryview(plane), rgb.width, rgb.height, plane.line_size, QImage.Format_RGB888).copy(x, y, w, h)
 
 
+def map_crop(rootfs):
+    """The part of the phone's picture that feature 06, as installed in this system, shows on the full map: CROP_FULL
+    of its config (nac_unchained 2.0) or SRC_FULL (1.6, and older configs that 2.0 keeps). Its other cut of 2.0, for
+    the time of a route (CROP_FULL_ROUTE), is not followed."""
+    try:
+        config = (Path(rootfs) / "opt/nac-unchained/features/06-aa-cluster-map/config").read_text(errors="replace")
+    except OSError:
+        return MAP_CROP
+    for name in ("CROP_FULL", "SRC_FULL"):
+        lines = re.findall(rf"^{name}=(.*)$", config, re.M)
+        if lines and (cut := re.match(r'"?(\d+),(\d+),(\d+),(\d+)\b', lines[-1])):
+            return tuple(map(int, cut.groups()))
+    return MAP_CROP
+
+
 def phone_turns(text):
     """The link's command file for the cluster's navigation widget (/tmp/nacu06-turns of NAC UNCHAINED's feature
     06, written by libnacu06usb.so for its libnacu06nav.so) -> {word: value}; None for a file not written to its
@@ -678,6 +694,7 @@ class AaBench(QObject):
     def _read_map(self, quit):
         """The video feature 06 means for the CIROCCO: listened to in place of its decoder (cluster_map.py)."""
         import cluster_map
+        part = map_crop(os.environ.get("NAC_ROOTFS") or MODS_ROOTFS)
         tmp = self.run / "tmp"
         path, server = tmp / "nacu06-cluster.sock", None
         mine = None
@@ -710,7 +727,7 @@ class AaBench(QObject):
                 if not unit:
                     break
                 if (frame := decode(codec, unit)) is not None:
-                    self._offer("map", self._map, crop(frame, *MAP_CROP))
+                    self._offer("map", self._map, crop(frame, *part))
             link.close()
             self._offer("map", self._map, None)
         if server:
