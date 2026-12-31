@@ -25,7 +25,7 @@ The table above describes a NAC with a NAND. Newer units (seen on a Corsa F) hav
 | always | `mmcblk1boot0`, `mmcblk1boot1`, `mtd0` to `mtd2`, `mmcblk1p1` to `mmcblk1p3` | `mmcblk1boot0`, `mmcblk1boot1`, `mmcblk1p1` to `mmcblk1p7` (`p4`: settings, `/Data/mnt-wt`; `p6`: the system, `/`; use of `p5` and `p7` not known) |
 | with `maps` | `mmcblk1p4` | `mmcblk1p8` |
 
-`setup.sh` does not accept the dump of a NAC with an eMMC only yet: it asks for `mtd0.part0000`.
+On a NAC with an eMMC only, the coding of your car is in `mmcblk1boot0` instead of `mtd0`, and `setup.sh` reads it there. The full system (`system/`) does not support such a dump yet: it needs `mtd0.part0000`.
 
 A piece is the raw content of the device, cut every 256 MiB: `cat mmcblk1p2.part* > p2.img` gives the partition back.
 

@@ -139,7 +139,7 @@ Run for 0.1.4 (2026-12-27): `./nac-emu test`, `setup` and `setup --mods` from a 
    ./nac-emu setup /path/to/nac-dump
    ```
 
-   `/path/to/nac-dump` is the folder the dump script made, the one that holds `MD5SUMS`, `system.tar`, `mmcblk1p1.part0000`, `mmcblk1p2.part0000…` and `mtd0.part0000` (for instance `/run/media/$USER/DISK/nac-dump`). Give the folder itself, not a file in it, and leave the names as the script wrote them.
+   `/path/to/nac-dump` is the folder the dump script made, the one that holds `MD5SUMS`, `system.tar`, `mmcblk1p1.part0000`, `mmcblk1p2.part0000…` and `mtd0.part0000` (`mmcblk1boot0.part0000` on a NAC without NAND) (for instance `/run/media/$USER/DISK/nac-dump`). Give the folder itself, not a file in it, and leave the names as the script wrote them.
 
    You should see `== checking the dump (a few minutes)`, then one `== data/…` line per thing built, and at the end `== ready: ./nac-emu cockpit --no-phone`. Run again, it only builds what is missing. If it stops instead:
 
@@ -149,6 +149,7 @@ Run for 0.1.4 (2026-12-27): `./nac-emu test`, `setup` and `setup --mods` from a 
    | `not a NAC dump, FILE is missing in …` | the path is not the dump folder, or a file was renamed: give the folder that holds `MD5SUMS` and `system.tar` |
    | `the dump does not match its MD5SUMS` | the lines above it name the files: copy them again from the stick; if you renamed a file, put its name back (or correct its line in `MD5SUMS`) |
    | `mmcblk1p3 is not in the dump` | not an error: everything works but `system` |
+| `a NAC without NAND: …` | not an error: `system` does not support these units yet |
 
 4. **Run**:
 
