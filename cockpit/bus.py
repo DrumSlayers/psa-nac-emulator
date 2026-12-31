@@ -6,9 +6,11 @@ buttons of 0x364, with on top the instruments set in the Vehicle panel (signals.
 (0x217, 0x2D7, 0x31F) come from the simulated cluster. The NACs plug in through relay.py, which talks to the
 `vuc.sock` socket of this process with the frames of /dev/vuc_can (see ../car/README.md).
 
-Signals: frame(direction, id, data), direction "tx" (sent by the NAC) or "rx" (received by it); while they
-are emitted, `origin` says where the frame comes from. lvds(tag, data) carries the objects of nac_music.py.
+Signals: frame(direction, id, data), direction "tx" (sent by the NAC) or "rx" (on the car's bus, for the NAC if
+its VuC passes it on: ../car/vuc.py); while they are emitted, `origin` says where the frame comes from.
+lvds(tag, data) carries the objects of nac_music.py.
 """
+import copy
 import heapq
 import selectors
 import sys
@@ -23,6 +25,7 @@ import signals
 sys.dont_write_bytecode = True                  # nothing is written in car/
 sys.path.insert(0, str(signals.EMU / "car"))
 import bsi  # noqa: E402
+import vuc  # noqa: E402
 
 CLIMATE = ("temp_l", "temp_r", "centre", "fan", "ac", "dir", "recirc")
 NAC, CAR, CLUSTER, INJECTED, HELD, REPLAY = ("NAC", "simulated car", "simulated cluster", "manual injection",
@@ -34,7 +37,7 @@ class _SimCar(bsi.Bsi):
 
     def __init__(self, bus, path):
         self.bus = bus
-        self.peers = {}                          # socket -> [last 0x364 buttons, plugin ready]
+        self.peers = {}                          # socket -> [last 0x364 buttons, plugin ready, vuc.Receiver]
         self.built = False                       # the Bus does not know us yet
         super().__init__(SimpleNamespace(socket=str(path), control=None, log=None, delay=120))
         self.vehicle.drop(0x217, 0x2D7, 0x31F)
@@ -48,7 +51,7 @@ class _SimCar(bsi.Bsi):
 
     def accept(self, _):
         conn = self.listener.accept()[0]
-        self.peers[conn] = [bytes(8), False]
+        self.peers[conn] = [bytes(8), False, copy.deepcopy(self.vuc)]      # self.vuc: listens without a NAC
         self.selector.register(conn, selectors.EVENT_READ, self.receive)
 
     def drop(self, conn):
@@ -59,18 +62,39 @@ class _SimCar(bsi.Bsi):
                 self.log("NAC CAN plugin unplugged from the car")
 
     def _to(self, conn, message):
+        """Whether that NAC has it."""
         try:
             conn.send(message, bsi.socket.MSG_DONTWAIT | bsi.socket.MSG_NOSIGNAL)
+            return True
         except BlockingIOError:
             pass                                 # NAC late: frame skipped, the next cycle carries it (bsi.Bsi.send)
         except OSError:
             self.drop(conn)
+        return False
 
     def push(self, can_id, data):
-        message = bytes((0x42, 0x01)) + can_id.to_bytes(2, "big") + bytes((len(data),)) + data
-        for conn, (_, ready) in list(self.peers.items()):
-            if ready:
-                self._to(conn, message)
+        """A frame on the car's bus: the VuC of each NAC passes it on, or not (../car/vuc.py)."""
+        self.vuc.message(can_id, data, ready=False)
+        for conn, (_, ready, receiver) in list(self.peers.items()):
+            message = receiver.message(can_id, data, ready)
+            if message and not self._to(conn, message):
+                receiver.forget(can_id)
+
+    def push_defaults(self):
+        """What the VuC of each NAC gives for the frames the car has stopped sending."""
+        self.vuc.defaults(ready=False)
+        given = set()
+        for conn, (_, ready, receiver) in list(self.peers.items()):
+            for can_id, message in receiver.defaults(ready):
+                if self._to(conn, message):
+                    given.add(can_id)
+                else:
+                    receiver.forget(can_id)
+        if given:
+            self.log("default values for " + " ".join(f"0x{i:03x}" for i in sorted(given)))
+
+    def transmit(self, can_id, data):            # the command can=ID:HEX
+        self.bus.send_rx(can_id, data)
 
     def receive(self, conn):
         try:
@@ -86,12 +110,16 @@ class _SimCar(bsi.Bsi):
             if kind == 0x00:
                 self.log("NAC CAN plugin ready")
                 self.peers[conn][1] = True
-                self._to(conn, bytes((0x42, 0x0E, 0)))
+                self._to(conn, bytes((0x02, 0x0E, 0)))
                 self.bus.resend()
             elif kind == 0x0D:
                 self.log("NAC CAN plugin stopped")
-            elif kind in (0x01, 0x02) and len(message) >= 5 and len(message) == 5 + message[4]:
-                can_id, data = int.from_bytes(message[2:4], "big"), message[5:]
+            elif kind in (0x01, 0x02, 0x03, 0x04):
+                try:
+                    can_id, data = vuc.frame(message)
+                except vuc.Refused as why:           # not on the bus: neither the car nor the cluster sees it
+                    self.log(f"refused {message.hex()} {why}")
+                    return
                 self.bus.from_nac(can_id, data)
                 self.vehicle.on_tx(can_id, data)
                 if can_id == 0x364 and len(data) == 8 and conn in self.peers:
@@ -301,6 +329,7 @@ class Bus(QObject):
             car.send_state()
         for can_id, data in car.vehicle.due(now):
             self.from_car(can_id, data)
+        car.push_defaults()
 
     def close(self):
         self._timer.stop()

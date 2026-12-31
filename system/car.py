@@ -9,9 +9,11 @@
 usage: car.py RUNDIR        car commands (see bsi.py) go to RUNDIR/control, log in RUNDIR/car.log
 
 RUNDIR/can.sock (stream, several clients): one line per CAN frame, identifier and data in hex:
-"tx 364 00001e78e0000000" sent by the head unit, "rx 350 ..." sent to it. A "rx ID DATA" line
-written by a client is injected into the head unit (the body computer keeps sending its own state
-frames: change the car's state through RUNDIR/control).
+"tx 364 00001e78e0000000" sent by the head unit, "rx 350 ..." sent to it. What the head unit writes and the
+microcontroller does not put on the bus (../car/vuc.py) is not there, but in RUNDIR/bsi.log; a frame of the car that it
+does not pass on (most of those that have not changed) is not there either. A "rx ID DATA" line written by a client is
+a frame on the car's bus, sent once (command can= of bsi.py; the body computer keeps sending its own state frames:
+change the car's state through RUNDIR/control).
 
 Front panel (the server says "caps rx key" to each new client):
   key NAME down|up   NAME: climate nav car media apps config phone (hold 0.8 s or more = long press),
@@ -29,6 +31,9 @@ import sys
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, f"{HERE}/../car")
+import vuc  # noqa: E402
+
 BSI = os.environ.get("NAC_BSI") or f"{HERE}/../car/bsi.py"
 NAMES = ["can", "sys", "key", "key2", "pers", "swl", "aud", "dia", "rad", "spy", "canspy", "engsnd", "tra", "rtp", "test"]
 CAN, SYS, KEY, KEY2 = 0, 1, 2, 3
@@ -53,22 +58,30 @@ def connect(path, kind=socket.SOCK_STREAM, timeout=60.0):
             time.sleep(0.1)
 
 
-def frame_line(way, msg):
-    """'tx 364 00..' for a vuc_can message 42 01|02 id(2) len data, else None."""
-    if len(msg) < 5 or msg[0] != 0x42 or msg[1] not in (1, 2):
+def received_line(msg):
+    """'rx 350 00..' for a CAN message to the head unit, else None."""
+    frame = vuc.received(msg)
+    return f"rx {frame[0]:x} {frame[1].hex()}\n".encode() if frame else None
+
+
+def sent_line(msg):
+    """'tx 364 00..' for a message of the head unit that ends up on the bus, else None."""
+    try:
+        can_id, data = vuc.frame(msg)
+    except vuc.Refused:
         return None
-    return f"{way} {int.from_bytes(msg[2:4], 'big'):x} {msg[5:5 + msg[4]].hex()}\n".encode()
+    return f"tx {can_id:x} {data.hex()}\n".encode()
 
 
 def injected(line):
-    """vuc_can message for a client's 'rx ID DATA' line, else None."""
+    """Command of bsi.py for a client's 'rx ID DATA' line, else None."""
     words = line.split()
     try:
         if len(words) != 3 or words[0] != b"rx":
             return None
         ident, data = int(words[1], 16), bytes.fromhex(words[2].decode())
-        return bytes([0x42, 1]) + ident.to_bytes(2, "big") + bytes([len(data)]) + data
-    except (ValueError, OverflowError):
+        return f"can={ident:x}:{data.hex()}\n".encode() if 0 <= ident <= 0x7FF and len(data) <= 255 else None
+    except ValueError:
         return None
 
 
@@ -159,10 +172,15 @@ def main(run):
                         continue
                     *lines, clients[client] = (clients[client] + data).split(b"\n")
                     for line in lines:
-                        msg = injected(line)
-                        if msg:
-                            send(CAN, msg)
-                            publish(frame_line("rx", msg))
+                        if command := injected(line):
+                            try:
+                                fd = os.open(control, os.O_WRONLY | os.O_NONBLOCK)
+                                try:
+                                    os.write(fd, command)
+                                finally:
+                                    os.close(fd)
+                            except OSError as e:
+                                print(f"{time.strftime('%T')} {command!r} lost: {e}", file=log)
                         for dev, message in key_messages(line.split(), held):
                             send(dev, message)
                             print(f"{time.strftime('%T')} {NAMES[dev]} tx {message.hex()}", file=log)
@@ -171,7 +189,7 @@ def main(run):
                     data = can.recv(4096)
                     if data:
                         send(CAN, data)
-                        publish(frame_line("rx", data))
+                        publish(received_line(data))
                     else:
                         sel.unregister(can)
                         can.close()
@@ -199,7 +217,7 @@ def main(run):
                                 can.send(plugin_ready)
                         if kind == 0:
                             can.send(data)
-                            publish(frame_line("tx", data))
+                            publish(sent_line(data))
                     elif dev == SYS and kind == 0:
                         print(f"{time.strftime('%T')} sys rx {data.hex()}", file=log)
                         if data[:1] == b"\xc1" and not any(data[1:]):      # initial request of the lifecycle reader

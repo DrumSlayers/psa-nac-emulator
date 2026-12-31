@@ -31,6 +31,8 @@ Needs: `bwrap`, `qemu-arm-static`, `dbus-daemon`, and what `setup.sh` made (`../
 | `sNNN=N`, `NAME=N` | one signal, by its number or its name in [`../cockpit/can-table.txt`](../cockpit/can-table.txt): `s573=1`, `DRIVER_GREETING=1`, `0x267.CRUISE_MENU_INFO_AVAILABILITY=1` when several frames have the name |
 | `0xID=HEX` | the 8 bytes of a frame: `0x1E1=8080808700000000` |
 | `sNNN`, `NAME`, `0xID` | without `=`: the value the car holds, written to `bsi.log` (`value 0x260 8034…`) |
+| `can=ID:HEX` | a frame another device of the car sends, once: `can=268:3210000000000000` |
+| `stop=ID[,ID...]`, `resume=ID[,ID...]` | the car stops sending these frames, as when their device has failed, and sends them again: `stop=2AD,350`; `all` for every frame |
 | `reset`, `show` | initial state; print the state |
 | `replay=FILE[,HH:MM:SS[,SPEED]]` | replays a recording of CAN signals instead of the simulated car (`replay.py`), `replay=off` comes back |
 
@@ -101,11 +103,40 @@ Proven: read in the plugin, and it works with it.
 
 | Direction | Bytes |
 |---|---|
-| plugin → VuC | `42 00 00 00 00 01` ready; `42 0f T` catalogue received; `42 0d` stop; `42 01\|02 id(2) len data` |
-| VuC → plugin | `42 0e T` catalogue type; `42 01 id(2) len data` (CAN frame received) |
+| plugin → VuC | `42 00 00 00 00 01` ready; `42 0f T` catalogue received; `42 0d` stop; `42 01 id(2) len data` one CAN frame; `42 02 id(2) len data` a long message |
+| VuC → plugin | `02 0e T` catalogue type; `02 01 id(2) len data` CAN frame received; `02 03 ms(4) id(2) len data` the same with the VuC's clock; `02 02 id(2) len data` long message; `02 81`, `02 83` as `01`, `03`, for a default value |
 
-The first byte received is not read (`42` is an assumption). Not used: `03` (timestamped frame), `0a` (sync), `81`/`83`.
-Climate state: `0x350` (signals 641..652), `0x2AD` (634), `0x0F6` (405, 407), sent on change and every 500 ms. The periods of `profile.txt` are assumed (a recording does not hold them): 100 ms for the four fastest frames, 1 s for the VIN, 500 ms for the rest. The same frame never leaves twice within 20 ms.
+The first byte received is not read by the plugin. Not used: `0a` (sync; without it the plugin leaves the time of the frames at 0), `05` to `0c` (states of the VuC).
+Climate state: `0x350` (signals 641..652), `0x2AD` (634), `0x0F6` (405, 407), sent by the car on change and every 500 ms. The periods of `profile.txt` are assumed (a recording does not hold them): 100 ms for the four fastest frames, 1 s for the VIN, 500 ms for the rest. The same frame never leaves twice within 20 ms.
+
+### What the NAC may send
+
+As the real VuC does, `vuc.py` lets only some frames through. The others never reach the car: `bsi.log` has them as `refused`, with the line the VuC writes in its own log, for example `[RTR] CAN TxUUDT (0x268) not updatable by SOC`. The NAC is told nothing, as on the car.
+
+- `42 01`: 8 bytes at most, and 28 identifiers (the TX frames of [`can-table.txt`](../cockpit/can-table.txt)). A frame the NAC only receives, such as `0x268`, is refused.
+- `42 02`: 246 bytes at most, and `0x0A9`, `0x229`, `0x328` only.
+
+Read in the VuC's firmware 44.07.33.32. The refusal of `0x268` was seen on a NAC of 42.01.72.32, whose VuC has the same rules and identifiers, except that it also refuses `0x0DB`.
+
+### What the NAC receives
+
+The simulated car sends its 71 frames cyclically; `vuc.py` passes them on as the real VuC does:
+
+- each once when the NAC starts, then **only when its data change**. A program that starts later and waits for a repeat gets nothing, as on the car;
+- `0x0E6`, `0x0F6`, `0x2E7`, `0x31F`, `0x345`, `0x369` and `0x3C5` each time the car sends them;
+- with their real length (1 to 8 bytes), and with a time for `0x0B6`, `0x0E1`, `0x0E6`, `0x0F6`, `0x10B` and `0x3F0`;
+- a frame the VuC does not know is not passed on, also when it is injected (`can=`, `can.sock`, the cockpit's Bus panel).
+
+When the car has not sent a frame for 5.1 s, the VuC gives the NAC a **default value**, once (`default values for ...` in `bsi.log`): zeros, but a few signals that keep their last value (`KEPT` in `vuc.py`). The next frame of the car ends it.
+
+- None for `0x036`, `0x2E7`, `0x31F`, `0x345`, `0x369` and `0x3C5`: the NAC keeps the last value.
+- The NAC's CAN plugin ignores the default value of `0x0E6`, `0x1D0`, `0x2AD`, `0x350` and `0x3D0` if it is a change: the climate screen goes on showing the last state.
+- A frame lost before the NAC is ready has none, but `0x162` and `0x166`.
+- During a replay, a frame that is not in the recording is taken for present.
+
+Try it with `stop=ID`, or "Cut the heartbeat" in the cockpit.
+
+Read in the VuC's firmware 44.07.33.32, not compared with a real NAC. The frames sent only on change were also seen on a NAC of 42.01.72.32. A new connection of the plugin is taken for a start of the NAC. Not modelled: see the top of `vuc.py`.
 
 ## The model of the car is an assumption
 

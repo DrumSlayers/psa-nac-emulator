@@ -2,6 +2,13 @@
 
 Versions follow [semantic versioning](https://semver.org); the number is in the file `VERSION` and `./nac-emu version` prints it. Before 1.0.0, commands, file names and the dump's format may still change between minor versions.
 
+## Unreleased
+
+- **Not every frame the NAC sends reaches the simulated car any more.** The NAC's vehicle microcontroller (VuC), now simulated too, lets through 28 CAN identifiers and three long messages; the rest is logged as `refused` and has no effect (`car/vuc.py`, car/README.md). A program that sends another frame seemed to work here and did nothing in the car.
+- **The NAC gets most frames of the car only when they change**, as from the real microcontroller, with their real length and, for six of them, a time. A program that relied on the repeats worked here and not in the car.
+- **Default values for a frame the car has stopped sending**, after 5.1 s, as from the real microcontroller. `stop=ID` and `resume=ID` (or `all`), new commands of the simulated car, make a frame go missing.
+- **`can=ID:HEX`**, a command of the simulated car: a frame another device sends. The `rx` lines of `can.sock` use it; a script given as `NAC_BSI` must have it for them to work.
+
 ## 0.1.4 (2026-12-27)
 
 `setup --mods` failed on a dump without feature 06 of nac_unchained: if it did for you, run it again with this version.
