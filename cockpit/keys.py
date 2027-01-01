@@ -17,12 +17,14 @@ The climate, Stop&Start and hazard keys do not go through the NAC: they act on t
 API: press(bus, id), release(bus, id), turn(bus, id, steps). `bus` provides send_key_raw(data, device),
 car_command(line), set_vehicle(**kw) and vehicle (dict).
 """
-from PySide6.QtCore import QTimer
+from PySide6.QtCore import Qt, QTimer
 
 # MyEnum::EPressType (libHmiCommon): PROVEN values
-P, MP, SP, LP, MPR, LPW, VVLPW, VSP = 0x00, 0x02, 0x05, 0x06, 0x0B, 0x0D, 0x0F, 0x10
+P, MP, SP, LP, VLP, VVLP, RELEASE = 0x00, 0x02, 0x05, 0x06, 0x07, 0x08, 0x09
+MPR, LPW, VVLPW, VSP = 0x0B, 0x0D, 0x0F, 0x10
 
-LONG_S = 0.8        # long press threshold, in seconds: ASSUMED (the real one is in the VuC's firmware)
+# Press thresholds, in seconds: ASSUMED (the real ones are in the VuC's firmware)
+LONG_S, VERY_LONG_S, VERY_VERY_LONG_S = 0.8, 5, 10
 
 _ROTARY_OFFSET = 0x30       # HMIFWK_ROTARY_OFFSET
 
@@ -148,7 +150,7 @@ LEDS = {
     "clim_off": (0x350, 650, 1),
 }
 
-_held = {}      # (id(bus), key) -> long press timer
+_held = {}      # (id(bus), key) -> timers of the long, very long and very very long press
 
 
 def message(kind, number, value):
@@ -167,8 +169,17 @@ def _send_codes(bus, key, codes):
         _send(bus, key, message(1, key["code"], code))
 
 
+def _send_later(bus, key, seconds, codes):
+    timer = QTimer()
+    timer.setSingleShot(True)
+    timer.setTimerType(Qt.PreciseTimer)
+    timer.timeout.connect(lambda: _send_codes(bus, key, codes))
+    timer.start(round(seconds * 1000))
+    return timer
+
+
 def press(bus, key_id):
-    """Presses the key. Past LONG_S without release, the long press codes leave by themselves."""
+    """Presses the key. Past each threshold without release, the codes of the longer press leave by themselves."""
     key = KEYS[key_id]
     if not key["enabled"] or (id(bus), key_id) in _held:
         return
@@ -176,22 +187,28 @@ def press(bus, key_id):
         key["car"](bus)
         return
     _send_codes(bus, key, (P,))
-    timer = QTimer()
-    timer.setSingleShot(True)
-    timer.timeout.connect(lambda: _send_codes(bus, key, key["long_codes"]))
-    timer.start(round(LONG_S * 1000))
-    _held[id(bus), key_id] = timer
+    timers = [_send_later(bus, key, LONG_S, key["long_codes"])]
+    if key["long_release"] == (LP,):        # the other endings have no longer variant
+        timers += [_send_later(bus, key, VERY_LONG_S, (VLP,)), _send_later(bus, key, VERY_VERY_LONG_S, (VVLP,))]
+    _held[id(bus), key_id] = timers
 
 
 def release(bus, key_id):
     """Releases the key: short press codes, or end of a long press. No effect if it is not pressed."""
-    timer = _held.pop((id(bus), key_id), None)
-    if timer is None:
+    timers = _held.pop((id(bus), key_id), None)
+    if timers is None:
         return
     key = KEYS[key_id]
-    short = timer.isActive()
-    timer.stop()
-    _send_codes(bus, key, key["short_codes" if short else "long_release"])
+    passed = sum(not timer.isActive() for timer in timers)
+    for timer in timers:
+        timer.stop()
+    if passed == 0:
+        codes = key["short_codes"]
+    elif passed == 1:
+        codes = key["long_release"]
+    else:                                   # the very long codes have left during the press
+        codes = (RELEASE,)
+    _send_codes(bus, key, codes)
 
 
 def turn(bus, key_id, steps):

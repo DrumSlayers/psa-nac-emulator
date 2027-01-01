@@ -30,7 +30,8 @@
   - out: `tx ID DATA` (sent by the head unit), `rx ID DATA` (sent to it), hex.
   - in: `rx ID DATA` injects a frame into the head unit (bsi.py keeps sending its own state frames).
   - in: `key NAME down|up`, NAME = `climate nav car media apps config phone volume+ volume-`
-    (held 0.8 s or more = long press; volume: one step on `down`).
+    (held 0.8 s or more = long press, 5 s = very long, 10 s = very very long, both sent while still held;
+    volume: one step on `down`).
   - in: `vuckey HEX` / `vuckey2 HEX`: these bytes as one `read()` of `/dev/vuc_key` / `/dev/vuc_key2`.
   - Front panel keys open their pages (climate, car, apps, config, media, phone, seen on 2026-12-24, `README.md`);
     volume keys not verified.

@@ -377,7 +377,8 @@ class NacFactory(QObject):
         word, _, data = line.partition(" ")
         data = bytes.fromhex(data)
         if word == "vuckey" and data[:2] == b"\x05\x01" and data[2] < len(self.NAMES):
-            way = {0x00: "down", 0x05: "up", 0x06: "up"}.get(data[3])     # press, short, long released
+            # press; short, long, very long released. What leaves during the press, factory.py times itself
+            way = {0x00: "down", 0x05: "up", 0x06: "up", 0x09: "up"}.get(data[3])
             if way:
                 self.keysock.send(f"key {self.NAMES[data[2]]} {way}")
         else:

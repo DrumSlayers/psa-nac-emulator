@@ -20,8 +20,8 @@ no `/dev/input`.
 ```
 
 - Byte 0 is 5 (`AudioSystemAdapter` tests it; the HMI ignores it). The 5th byte, optional, is the acceleration.
-- Press types: 0 pressed, 2 held, 5 short, 6 long, 0x0B end of hold, 0x0D long during the press,
-  0x0F very very long during the press, 0x10 very short.
+- Press types: 0 pressed, 2 held, 5 short, 6 long, 7 very long, 8 very very long, 0x0B end of hold,
+  0x0D long during the press, 0x0F very very long during the press, 0x10 very short.
 - The VuC alone decides short or long: the HMI times nothing.
 
 The names and values of the enumerations come from the Qt metadata of `libHmiCommon`. The subscriptions come from the
@@ -30,7 +30,11 @@ calls to the constructor `InputEvents::SInputLine` in each application and in `L
 ## What `keys.py` sends
 
 On release before 0.8 s: the short codes. Beyond: the long code leaves during the press, the end on release.
-**This sequence and this threshold are ASSUMED**; only the codes someone subscribes to are PROVEN.
+Where a long press ends with 06 (in the table, "same" means 0D then 06), a key that stays down also sends 07 at 5 s and
+08 at 10 s, during the press; its release then sends 09 instead of 06.
+**This sequence and these thresholds are ASSUMED**; only the codes someone subscribes to are PROVEN.
+Seen in a Corsa F: with the vehicle key held for 60 s, the engineering menu, which waits for 08 of that key, opened before
+the release. So 08 leaves during the press; its exact threshold was not measured. That 07 does the same is ASSUMED.
 
 | Control (`id`) | Number | Short (after `05 01 nn 00`) | Long | What the NAC does with it | Confidence in the code |
 |---|---|---|---|---|---|

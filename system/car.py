@@ -14,7 +14,8 @@ written by a client is injected into the head unit (the body computer keeps send
 frames: change the car's state through RUNDIR/control).
 
 Front panel (the server says "caps rx key" to each new client):
-  key NAME down|up   NAME: climate nav car media apps config phone (hold 0.8 s or more = long press),
+  key NAME down|up   NAME: climate nav car media apps config phone (held 0.8 s or more = long press,
+                     5 s = very long, 10 s = very very long, both sent while still held),
                      volume+ volume- (one knob step on "down")
   vuckey HEX         these bytes as one read() of /dev/vuc_key
   vuckey2 HEX        the same on /dev/vuc_key2 (volume, mute, standby)
@@ -35,7 +36,9 @@ CAN, SYS, KEY, KEY2 = 0, 1, 2, 3
 # /dev/vuc_key{,2} message (CommandReader of libHMIMasterLib and AudioSystemAdapter):
 # 5, 1 key | 2 knob, key number, press type or signed steps
 KEYS = {name: number for number, name in enumerate("climate nav car media apps config phone".split())}
-PRESS, SHORT, LONG, RELEASE = 0, 5, 6, 9
+PRESS, SHORT, LONG, VERY_LONG, VERY_VERY_LONG, RELEASE = 0, 5, 6, 7, 8, 9
+# (seconds held, press type) sent during the press. ASSUMED: the real thresholds are in the VuC's firmware
+VERY_LONG_TYPES = (5, VERY_LONG), (10, VERY_VERY_LONG)
 USER_ON = bytes([0xC1, 0x02, 0x02])      # RTP lifecycle frame: type 2, mode 2 (libNodeStateMachine)
 
 
@@ -72,8 +75,9 @@ def injected(line):
         return None
 
 
-def key_messages(words, held):
-    """(device, message) list for a client's 'key NAME down|up' or 'vuckey[2] HEX' line; held: name -> press time."""
+def key_messages(words, held, pending):
+    """(device, message) list for a client's 'key NAME down|up' or 'vuckey[2] HEX' line; held: name -> press time.
+    What leaves later, if the key stays down, goes to pending: (time, device, message)."""
     if len(words) == 2 and words[0] in (b"vuckey", b"vuckey2"):
         try:
             return [(KEY if words[0] == b"vuckey" else KEY2, bytes.fromhex(words[1].decode()))]
@@ -86,13 +90,21 @@ def key_messages(words, held):
         return [(KEY2, bytes([5, 2, 0, 1 if name == "volume+" else 0xFF]))] if down else []
     if name not in KEYS:
         return []
+    now = time.monotonic()
+    waiting = [p for p in pending if p[1] == KEY and p[2][2] == KEYS[name]]
+    for item in waiting:
+        pending.remove(item)
     if down:
-        held[name] = time.monotonic()
+        held[name] = now
+        pending += [(now + s, KEY, bytes([5, 1, KEYS[name], t])) for s, t in VERY_LONG_TYPES]
         return [(KEY, bytes([5, 1, KEYS[name], PRESS]))]
     if name not in held:
         return []
-    press = LONG if time.monotonic() - held.pop(name) >= 0.8 else SHORT
-    return [(KEY, bytes([5, 1, KEYS[name], press])), (KEY, bytes([5, 1, KEYS[name], RELEASE]))]
+    press = LONG if now - held.pop(name) >= 0.8 else SHORT
+    release = (KEY, bytes([5, 1, KEYS[name], RELEASE]))
+    if len(waiting) < len(VERY_LONG_TYPES):         # a very long press type has left already
+        return [release]
+    return [(KEY, bytes([5, 1, KEYS[name], press])), release]
 
 
 def main(run):
@@ -163,7 +175,7 @@ def main(run):
                         if msg:
                             send(CAN, msg)
                             publish(frame_line("rx", msg))
-                        for dev, message in key_messages(line.split(), held):
+                        for dev, message in key_messages(line.split(), held, pending):
                             send(dev, message)
                             print(f"{time.strftime('%T')} {NAMES[dev]} tx {message.hex()}", file=log)
                     continue

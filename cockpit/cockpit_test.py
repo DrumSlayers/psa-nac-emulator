@@ -379,10 +379,12 @@ class Factory(unittest.TestCase):
             for down in (1, 1, 0):
                 factory.pointer(10, 20, down)
                 wait_until(lambda: False, 0.02)
-            for line in ("vuckey 05010000", "vuckey 05010005", "vuckey 05011d00"):
+            for line in ("vuckey 05010000", "vuckey 05010005", "vuckey 05010300", "vuckey 05010307",
+                         "vuckey 05010308", "vuckey 05010309", "vuckey 05011d00"):
                 factory.keys()[0](line)
             got = d / "run/got"
             wanted = (b"down 10 20\n", b"move 10 20\n", b"up\n", b"key climate down\nkey climate up\n",
+                      b"key media down\nkey media up\n",
                       b"vuckey 05011d00\n")
             self.assertTrue(wait_until(lambda: got.exists() and all(x in got.read_bytes() for x in wanted)),
                             got.read_bytes())

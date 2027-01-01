@@ -4,7 +4,7 @@
 usage: guest.py [-d RUNDIR] sh 'command' [timeout] | shot FILE.png | tap X Y | key NAME [SECONDS] | car COMMAND |
                 qmp '{json}' | wait-ready
 key: a front panel key (climate nav car media apps config phone volume+ volume-), held SECONDS (0.2; 0.8 or more
-is a long press).
+is a long press, 5 a very long one, 10 a very very long one).
 car: one command of the simulated car (../car/README.md)."""
 import json, os, socket, sys, time, uuid
 

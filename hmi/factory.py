@@ -75,7 +75,9 @@ PAGES = {"apps": ("apps", "ovip-sys-conn-internet-app"), "climate": ("climate", 
 # /dev/vuc_NAME (driver ntw.ko of the car): SOCK_SEQPACKET, one message per read and write
 VUC = "can sys key key2 pers swl aud dia rad spy canspy engsnd tra rtp test".split()
 KEYS = {name: number for number, name in enumerate("climate nav car media apps config phone".split())}
-PRESS, SHORT, LONG, RELEASE = 0, 5, 6, 9
+PRESS, SHORT, LONG, VERY_LONG, VERY_VERY_LONG, RELEASE = 0, 5, 6, 7, 8, 9
+# (seconds held, press type) sent during the press. ASSUMED: the real thresholds are in the VuC's firmware
+VERY_LONG_TYPES = (5, VERY_LONG), (10, VERY_VERY_LONG)
 USER_ON = bytes([0xC1, 0x02, 0x02])      # answer to the lifecycle reader of libNodeStateMachine
 
 ENV = {
@@ -215,13 +217,20 @@ class Factory:
             if name in ("volume+", "volume-"):
                 if down:
                     self.send("key2", bytes([5, 2, 0, 1 if name == "volume+" else 0xFF]))
-            elif name in KEYS and down:
-                self.held[name] = time.monotonic()
-                self.send("key", bytes([5, 1, KEYS[name], PRESS]))
-            elif name in KEYS and name in self.held:
-                press = LONG if time.monotonic() - self.held.pop(name) >= 0.8 else SHORT
-                self.send("key", bytes([5, 1, KEYS[name], press]))
-                self.send("key", bytes([5, 1, KEYS[name], RELEASE]))
+            elif name in KEYS:
+                now = time.monotonic()
+                waiting = [p for p in self.pending if p[1] == "key" and p[2][2] == KEYS[name]]
+                for item in waiting:
+                    self.pending.remove(item)
+                if down:
+                    self.held[name] = now
+                    self.pending += [(now + s, "key", bytes([5, 1, KEYS[name], t])) for s, t in VERY_LONG_TYPES]
+                    self.send("key", bytes([5, 1, KEYS[name], PRESS]))
+                elif name in self.held:
+                    press = LONG if now - self.held.pop(name) >= 0.8 else SHORT
+                    if len(waiting) == len(VERY_LONG_TYPES):        # else a very long press type has left already
+                        self.send("key", bytes([5, 1, KEYS[name], press]))
+                    self.send("key", bytes([5, 1, KEYS[name], RELEASE]))
 
     def serve(self, timeout):
         now = time.monotonic()
