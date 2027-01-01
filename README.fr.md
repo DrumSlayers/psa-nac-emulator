@@ -100,7 +100,7 @@ Mesuré le 2026-12-25 sur un portable qui ne faisait rien d'autre (Core i7-1185G
 | écrans d'usine seuls, `hmi` | 22 s, `ready` après 35 s | 3 à 7 s la première fois, puis 2 à 4 s | le travail de tous les jours sur une page, une bibliothèque, un démon |
 | système complet, `system` | 6 à 9 min | 33 à 51 s pendant le premier quart d'heure, puis 15 à 17 s | la dernière vérification : le vrai démarrage, tous les programmes à la fois |
 | système complet, `system --light` | 4 min 30 s | 9 à 27 s | la même chose sans quatre services d'usine coûteux |
-| système complet, `system --light --gpu` | 4 min 30 s | 13 à 23 s | une expérience : aucun gain |
+| système complet, `system --light --gpu` | 4 min 30 s | 13 à 23 s | dessin avec la carte graphique, par défaut quand il y en a une ; les deux lignes au-dessus : en logiciel |
 
 Sur un PC occupé par autre chose, ces temps doublent ou davantage ([hmi/README.md](hmi/README.md), [system/README.md](system/README.md)).
 
@@ -216,7 +216,7 @@ Certaines sections des README des dossiers utilisent trois fonctions : `50_AA_Cl
 | `NAC_SMP`, `NAC_MEM` | `system` | `8`, `2048` | processeurs et mémoire (MiB) de la machine virtuelle |
 | `NAC_NET_PORTS` | `system --net` | `5288` | ports TCP du PC qui mènent au NAC, sous la forme `PORT` ou `PC_PORT:NAC_PORT` |
 | `NAC_LOCK` | `system` | non définie | un fichier : un démarrage attend qu'aucun autre système lancé avec le même fichier ne tourne |
-| `NAC_GPU` | `hmi`, `cockpit` | non définie | non définie : les écrans d'usine dessinent avec la carte graphique du PC quand elle est utilisable, sinon en logiciel ; `0` : toujours en logiciel ; `1` : comme `hmi --gpu`, une erreur quand `virgl_test_server` manque |
+| `NAC_GPU` | `hmi`, `system`, `cockpit` | non définie | non définie : les écrans d'usine et le système complet dessinent avec la carte graphique du PC quand elle est utilisable, sinon en logiciel ; `0` : toujours en logiciel ; `1` : comme `--gpu`, une erreur quand `virgl_test_server` manque |
 | `NACU_REF`, `NACU_FEATURES`, `NACU_BASE`, `NACU_THEN` | `setup --mods` | version 1.6 ; `01 02 03 05 06 07 10` ; aucune ; aucune | version et fonctions de nac_unchained, réponse à la question de la fonction 06 sur le combiné de la voiture, commande lancée après ses installeurs ([docs/ANDROID-AUTO.md](docs/ANDROID-AUTO.md)) |
 | `ANDROID_HOME` | `android-auto`, `cockpit` | `~/Android/Sdk` | où `adb` est cherché (`platform-tools/`) quand il n'est pas dans le `PATH` |
 | `BENCH_SERIAL` | `android-auto`, `cockpit` | `emulator-5580` | le téléphone auquel `adb` parle |

@@ -95,7 +95,7 @@ Measured on 2027-01-01 on a desktop PC without other heavy work (Ryzen 7 5700X3D
 
 After an update of `src/screend.c`, `python3 src/sysroot.py tools` builds the compositor again.
 
-Tried with virglrenderer 1.1 and 1.3 on two PCs (Mesa 26 and NVIDIA's driver, one graphics card each). The whole system of [`../system`](../system/README.md) has a `--gpu` too, through a relay; what it gains there is only partly measured.
+Tried with virglrenderer 1.1 and 1.3 on two PCs (Mesa 26 and NVIDIA's driver, one graphics card each). The whole system of [`../system`](../system/README.md) chooses in the same way and draws through a relay; what it gains there is only partly measured.
 
 ## Sound
 

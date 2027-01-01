@@ -5,6 +5,7 @@
 ## Start, stop, ready
 - `system/virtual-nac.sh [--headless] [--mods] [--gpu] [--net] [--coding FILE] [--run-dir DIR]`; without `--headless` it opens a QEMU window.
 - `NAC_BSI=path` replaces `../car/bsi.py` (same options: `--socket --control --log`).
+- `NAC_GPU=0`: draw in software; `NAC_GPU=1`, as `--gpu`: insist on the PC's graphics card; unset: the card when there is one.
 - `--net`: TCP ports `NAC_NET_PORTS` (default `5288`; `PC_PORT:NAC_PORT` allowed) of `127.0.0.1` lead to the NAC, which is `172.31.254.1` on its card `unifi1` and reaches nothing itself.
 - `NAC_P2=path` replaces `../data/p2.img` (the data partition); `NAC_SNAPSHOT=off` keeps the guest's writes in the images.
 - Stop: SIGTERM to that script; it returns once QEMU and the car have ended. It also stops by itself when `car.py` or

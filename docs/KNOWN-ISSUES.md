@@ -11,5 +11,5 @@ Found by reading the code (a stability review on 2026-12-26), not yet fixed, and
 | `cockpit/screens.py` (`sweep`) | stopping the factory screens or the bench ends every process whose command line names their run directory: a `tail -f` of yours on one of their logs too | read the logs in the Logs tab, or copy them first |
 | `system/virtual-nac.sh`, `android-auto/bench.py` | killed with SIGKILL, they leave qemu (which keeps the run directory locked) or a D-Bus daemon behind | stop them with Ctrl-C or SIGTERM; else `pkill -f` what `ps` shows for the run directory |
 | `hmi/src/screend.c` | snapshot requests of the factory programs are never answered and stay allocated until the program ends | none known to be needed |
-| `system/gpu.py` (`--gpu` only) | no limit on what waits between the NAC and the graphics server | `--gpu` is experimental |
+| `system/gpu.py` (drawing with the graphics card only) | no limit on what waits between the NAC and the graphics server | `NAC_GPU=0` draws in software |
 | `cockpit/panels.py` (Coding page) | "Apply and restart" starts the factory screens 1.5 s later even if the window was closed meanwhile; they stop with the cockpit | |
