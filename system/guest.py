@@ -32,6 +32,17 @@ def shell(run, cmd, timeout=60):
     return text.split(f"E{mark}")[0]
 
 
+def panel_drawn(pixels):
+    """Whether a 1920x720 picture (RGB) has something on its left side, below the status bar. Nothing is there during
+    the start, the brand's logo is in the middle. Then it depends on the brand (--car): Peugeot and DS fill it, Opel and
+    Citroen only write the temperature, some 1400 points, of which one in four is looked at."""
+    lit = 0
+    for y in range(90, 620, 2):
+        row = pixels[y * 5760:y * 5760 + 750]
+        lit += sum(max(point) > 25 for point in zip(row[0::6], row[1::6], row[2::6]))
+    return lit > 200
+
+
 def wait_ready(run):
     """Create RUNDIR/ready once the stock HMI has drawn its left side panel. Applications may
     still be loading then. Uses its own QMP socket, so it does not block other clients."""
@@ -47,10 +58,7 @@ def wait_ready(run):
         qmp.cmd("screendump", filename=shot)
         with open(shot, "rb") as f:
             magic, size, depth, pixels = f.read().split(b"\n", 3)
-        width = int(size.split()[0])
-        # lit whatever the colour: the theme is the one of the car's coding
-        lit = (max(pixels[(y * width + x) * 3:(y * width + x) * 3 + 3]) for y in range(300, 340) for x in range(10, 50))
-        if width == 1920 and sum(v > 25 for v in lit) > 800:
+        if int(size.split()[0]) == 1920 and panel_drawn(pixels):
             break
     os.remove(shot)
     open(f"{run}/ready", "w").close()
