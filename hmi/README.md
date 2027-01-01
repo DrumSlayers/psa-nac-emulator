@@ -64,7 +64,7 @@ Give as many bytes as the key has. `--coding` is kept in `RUN/coding.txt` for th
 ## Real and simulated
 
 - **Real**: `UIFramework`, `ApplicationFwkCore`, the programs of the table, `SensorFramework`, their QML screens, the coding of your car.
-- **Replaced**: the compositor (`src/screend.c`), the graphics chip (Mesa, in software), glibc (Debian 2.31), the vehicle microcontroller (`factory.py`, `../system/src/vucshim.c`), the car (`../car`), any audio hardware behind `AudioManager` (the factory daemon runs without it), two answers of the factory storage (`src/luc.c`: last page, folder of the profile pictures, without which `SettingsApp` crashes).
+- **Replaced**: the compositor (`src/screend.c`), the graphics chip (Mesa, which draws with the PC's graphics card or in software), glibc (Debian 2.31), the vehicle microcontroller (`factory.py`, `../system/src/vucshim.c`), the car (`../car`), any audio hardware behind `AudioManager` (the factory daemon runs without it), two answers of the factory storage (`src/luc.c`: last page, folder of the profile pictures, without which `SettingsApp` crashes).
 - **Language**: the NAC sets it itself when it starts: it sends its language to the car with the "valid" bit (frame `0x15B`), and the simulated car keeps it and says it back (`0x260`). With the dump this was tried with, that is French, whatever `../car/profile.txt` says; whether the NAC takes it from its saved settings or from a default was not looked into. `hmi-ctl car VEHICLE_LANGUAGE=N` changes it while the screens run, as a change coming from the car: on 2026-12-25, 1 gave English (`Driving functions`, `Vehicle settings`) and 2 German (`OPTIONEN`); 0 is French. The NAC then repeats the new value in its own `0x15B`.
 - **Missing**:
   - navigation: `NavigationApp` crashes without the `org.genivi.navigationcore` and `mapviewer` services of the navigation engine (`NavKitApp`, `GenKit`, maps);
@@ -74,11 +74,11 @@ Give as many bytes as the key has. `--coding` is kept in `RUN/coding.txt` for th
 
 ## Drawing with the PC's graphics card
 
-```sh
-python3 factory.py --gpu          # or NAC_GPU=1 in the environment, for the cockpit too
-```
+The programs draw with the graphics card of the PC when it can be used, without any option: `virgl_test_server` of virglrenderer must be installed ([docs/REQUIREMENTS.md](../docs/REQUIREMENTS.md)), and the OpenGL it finds must belong to a graphics card. `factory.py` asks it at each start, which takes about 0.2 s, and one line of its output says what was chosen and why: `drawing with the graphics card: NAME` or `drawing in software: REASON`. Everything works without a card too, only slower.
 
-Without it everything is drawn by the emulated processor (Mesa in software). With `--gpu`, the programs' Mesa sends its drawing commands to a server on the PC, `virgl_test_server` of virglrenderer, which draws with the graphics card and hands the pictures back. Nothing changes on the screen; the processor has less to do. Measured once on 2026-12-25, on a PC that other work kept busy, for the same sequence of thirteen keys and four touches: 258 s of processor time for the programs of the NAC without it, 88 s with it; 159 s then 108 s for the start.
+`NAC_GPU=0` in the environment keeps the drawing in software, for the cockpit too. `--gpu` or `NAC_GPU=1` uses the server without asking it, and the start fails when it is missing.
+
+In software everything is drawn by the emulated processor (Mesa). With the graphics card, the programs' Mesa sends its drawing commands to a server on the PC, `virgl_test_server` of virglrenderer, which draws with the graphics card and hands the pictures back. Nothing changes on the screen; the processor has less to do. Measured once on 2026-12-25, on a PC that other work kept busy, for the same sequence of thirteen keys and four touches: 258 s of processor time for the programs of the NAC without it, 88 s with it; 159 s then 108 s for the start.
 
 Two things make it work with the Mesa of the emulated side, which is from 2021 (20.3.5), and a server of today:
 
@@ -89,9 +89,9 @@ Measured on 2027-01-01 on a desktop PC without other heavy work (Ryzen 7 5700X3D
 
 | Setting | The movement ends after | Pictures per second |
 |---|---|---|
-| without `--gpu`, pictures every 33 ms | 0.9 to 1.9 s (five of the six; the first one showed two pictures only) | 5 to 8 |
-| `--gpu`, pictures every 33 ms | 0.49 to 0.52 s | 22 to 24 |
-| `--gpu`, pictures every 16 ms (`FRAME_MS` in `src/screend.c`, as it is now) | 0.44 s | 39 to 41 |
+| in software, pictures every 33 ms | 0.9 to 1.9 s (five of the six; the first one showed two pictures only) | 5 to 8 |
+| graphics card, pictures every 33 ms | 0.49 to 0.52 s | 22 to 24 |
+| graphics card, pictures every 16 ms (`FRAME_MS` in `src/screend.c`, as it is now) | 0.44 s | 39 to 41 |
 
 After an update of `src/screend.c`, `python3 src/sysroot.py tools` builds the compositor again.
 

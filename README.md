@@ -182,6 +182,7 @@ One line per case: what you see, what to check, what to do.
 | `virtual-sf: … did not start, see RUN/*.log` | `sf.log`, `bsi.log` in that run directory | the log says which program stopped |
 | `not in …: …conn_AndroidAutoProjection.out` or `libnacu02wl.so` (android-auto) | `ls data/rootfs-mods` | `./nac-emu setup --mods` ([docs/ANDROID-AUTO.md](docs/ANDROID-AUTO.md)) |
 | `--gpu needs virgl_test_server` | `command -v virgl_test_server` | install virglrenderer, or run without `--gpu` |
+| The factory screens are slow | the line `drawing …` of `hmi`, or of the factory log in the cockpit's Logs tab | `in software` gives the reason; with `virgl_test_server` and a graphics card they are several times faster ([hmi/README.md](hmi/README.md)) |
 | `virtual-nac: … is in use by another system` | the pid it gives, `pgrep -af virtual-nac` | stop that system, or give this one another `--run-dir` |
 | `virtual-nac: car.py ended, see …/car.err` | that file | the last lines say why the car stopped; the whole system stops with it |
 | `A cockpit already runs with the directory …` | another cockpit is open | close it, or give this one `--run DIR` |
@@ -215,7 +216,7 @@ Some sections of the folder READMEs use three features: `50_AA_Climate`, `51_Set
 | `NAC_SMP`, `NAC_MEM` | `system` | `8`, `2048` | processors and memory (MiB) of the virtual machine |
 | `NAC_NET_PORTS` | `system --net` | `5288` | TCP ports of the PC that lead to the NAC, as `PORT` or `PC_PORT:NAC_PORT` |
 | `NAC_LOCK` | `system` | unset | a file: a start waits until no other system started with the same file runs |
-| `NAC_GPU` | `hmi`, `cockpit` | unset | `1`: the factory screens draw with the PC's graphics card, as `hmi --gpu` |
+| `NAC_GPU` | `hmi`, `cockpit` | unset | unset: the factory screens draw with the PC's graphics card when it can be used, else in software; `0`: always in software; `1`: as `hmi --gpu`, an error when `virgl_test_server` is missing |
 | `NACU_REF`, `NACU_FEATURES`, `NACU_BASE`, `NACU_THEN` | `setup --mods` | version 1.6; `01 02 03 05 06 07 10`; none; none | version and features of nac_unchained, the answer to feature 06's question about the car's cluster, a command run after its installers ([docs/ANDROID-AUTO.md](docs/ANDROID-AUTO.md)) |
 | `ANDROID_HOME` | `android-auto`, `cockpit` | `~/Android/Sdk` | where `adb` is looked for (`platform-tools/`) when it is not in `PATH` |
 | `BENCH_SERIAL` | `android-auto`, `cockpit` | `emulator-5580` | the phone `adb` talks to |
