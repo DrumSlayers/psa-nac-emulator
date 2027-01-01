@@ -140,7 +140,8 @@ the simulated car of [`../car`](../car/README.md):
   (here i-Cockpit Amplify). With `--coding` and four more keys set, their four buttons are there too
   ([docs/MODDING.md](../docs/MODDING.md), recipe 6). The pages of i-Cockpit Amplify and of the trip computer did
   not open; why was not looked for.
-- **Engineering menu**: its application starts with its daemon, not in the last phase of the start as in the car
+- **Engineering menu** (`media` held 5 s, `car` held 10 s): it opens only if the coding allows it, a line
+  `ERG_OVIP_DTR_BTEL_ENGINEERING_MODE_000=01` in the file of `--coding` (0 in the one dump tried). Its application starts with its daemon, not in the last phase of the start as in the car
   (`guest/early-init-qemu.sh`): that phase waits for units of which several never get ready here, and had not come
   after 6 minutes.
 - **Navigation** stays on "loading". The radio page opens, without any station.
