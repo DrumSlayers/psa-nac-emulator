@@ -8,6 +8,7 @@ usage: extract.py DUMP_DIR OUT_DIR
 In the raw dumps an image starts with the word 0x55aa55aa; +6 image id, +8 size,
 +0x30 write counter. NAND blocks of 256 KiB keep two pages for themselves (NBA), so
 an image holds at most 0x3e000 bytes per block; the images wanted here fit in one.
+A NAC without NAND has the images of mtd0 in the boot partition of its eMMC, mmcblk1boot0.
 The copy with the highest counter wins."""
 import os
 import re
@@ -16,7 +17,10 @@ import sys
 
 dump, out = sys.argv[1:]
 best = {}
-for part in ("mmcblk1p1.part0000", "mtd0.part0000"):
+coding = "mtd0.part0000"
+if not os.path.exists(f"{dump}/{coding}"):
+    coding = "mmcblk1boot0.part0000"
+for part in ("mmcblk1p1.part0000", coding):
     with open(f"{dump}/{part}", "rb") as f:
         data = f.read()
     for hit in re.finditer(b"\xaa\x55\xaa\x55", data):

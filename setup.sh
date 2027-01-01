@@ -80,9 +80,11 @@ step() {
 }
 
 dump() {
-    local f
-    for f in MD5SUMS system.tar mmcblk1p1.part0000 mmcblk1p2.part0000 mtd0.part0000; do
-        [ -f "$DUMP/$f" ] || die "not a NAC dump, $f is missing in $DUMP. setup needs MD5SUMS, system.tar, mmcblk1p1.part0000, mmcblk1p2.part0000 and mtd0.part0000, under these names and with these names in MD5SUMS (docs/DUMP.md)"
+    local f coding=mtd0.part0000
+    # a NAC without NAND (its system is on mmcblk1p6) keeps the coding in mmcblk1boot0
+    [ -f "$DUMP/$coding" ] || [ ! -f "$DUMP/mmcblk1p6.part0000" ] || coding=mmcblk1boot0.part0000
+    for f in MD5SUMS system.tar mmcblk1p1.part0000 mmcblk1p2.part0000 $coding; do
+        [ -f "$DUMP/$f" ] || die "not a NAC dump, $f is missing in $DUMP. setup needs MD5SUMS, system.tar, mmcblk1p1.part0000, mmcblk1p2.part0000 and $coding, under these names and with these names in MD5SUMS (docs/DUMP.md)"
     done
     [ -f "$DUMP/mmcblk1p3.part0000" ] || echo "mmcblk1p3 is not in the dump: everything but system/ will work"
     if [ "$(readlink "$D/dump" 2> /dev/null)" != "$DUMP" ]; then

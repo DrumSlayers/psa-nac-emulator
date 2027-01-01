@@ -139,7 +139,7 @@ Lancés pour la 0.1.4 (2026-12-27) : `./nac-emu test`, `setup` et `setup --mods`
    ./nac-emu setup /path/to/nac-dump
    ```
 
-   `/path/to/nac-dump` est le dossier créé par le script de dump, celui qui contient `MD5SUMS`, `system.tar`, `mmcblk1p1.part0000`, `mmcblk1p2.part0000…` et `mtd0.part0000` (par exemple `/run/media/$USER/DISQUE/nac-dump`). Donnez le dossier lui-même, pas un fichier qu'il contient, et laissez les noms tels que le script les a écrits.
+   `/path/to/nac-dump` est le dossier créé par le script de dump, celui qui contient `MD5SUMS`, `system.tar`, `mmcblk1p1.part0000`, `mmcblk1p2.part0000…` et `mtd0.part0000` (`mmcblk1boot0.part0000` sur un NAC sans NAND) (par exemple `/run/media/$USER/DISQUE/nac-dump`). Donnez le dossier lui-même, pas un fichier qu'il contient, et laissez les noms tels que le script les a écrits.
 
    Vous devez voir `== checking the dump (a few minutes)`, puis une ligne `== data/…` par élément construit, et à la fin `== ready: ./nac-emu cockpit --no-phone`. Relancé, il ne construit que ce qui manque. S'il s'arrête avant :
 

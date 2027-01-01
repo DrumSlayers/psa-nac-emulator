@@ -2,9 +2,11 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # nac-dump-usb.sh: backup of the NAC on a FAT32 USB stick plugged in the car, driven over SSH.
 #
-#   nac-dump-usb.sh root@IP          system, settings and NAND, without the GPS maps (~7.5 GB)
+#   nac-dump-usb.sh root@IP          system and settings, without the GPS maps (~8 GB)
 #   nac-dump-usb.sh root@IP maps     the same + the maps partition (~33 GB: a 64 GB stick)
 #
+# Two kinds of NAC are known, and the script finds out by itself which one it runs on: the older one has a NAND
+# (mtd0-2) next to its eMMC, the newer one has everything on the eMMC, in eight partitions.
 # The NAC's storage is only read. The stick, which the NAC mounts read-only, is switched to read-write
 # for the time of the dump, then back to read-only.
 # The dump runs on the NAC: a Wi-Fi cut does not stop it. Running the same command again resumes the
@@ -100,13 +102,21 @@ image() {    # device, optional limit in MiB
 }
 
 missing=
-LIST="mmcblk1boot0 mmcblk1boot1 mtd0 mtd1 mtd2 mmcblk1p1 mmcblk1p3 mmcblk1p2${MAPS:+ mmcblk1p4}"
+[ -s report.txt ] || { cat /proc/version /proc/partitions /proc/mtd; mount; df -k; ps; } > report.txt 2>&1
+# The maps are on p4 when there is a NAND, but on p8 when there is none: p4 then holds settings.
+if [ -e /sys/class/mtd/mtd0 ]; then
+    say "storage: NAND and eMMC"
+    LIST="mmcblk1boot0 mmcblk1boot1 mtd0 mtd1 mtd2 mmcblk1p1 mmcblk1p3 mmcblk1p2${MAPS:+ mmcblk1p4}"
+elif [ -e /sys/class/block/mmcblk1p8 ]; then
+    say "storage: eMMC only"
+    LIST="mmcblk1boot0 mmcblk1boot1"
+    for p in 1 2 3 4 5 6 7${MAPS:+ 8}; do LIST="$LIST mmcblk1p$p"; done
+else finish "FAILED unknown storage: neither mtd0 nor mmcblk1p8 on this NAC"; fi
 needed=1200    # MiB, archive and partition table included
-for d in $LIST; do needed=$((needed + $(bytes $d) / MIB)); done
+for d in $LIST; do b=$(bytes $d); needed=$((needed + ${b:-0} / MIB)); done    # empty: image() reports it missing
 free=$(df -k "$M" | tail -1 | awk '{print int($(NF-2)/1024)}'); have=$(du -sk . | awk '{print int($1/1024)}')
 [ $((free + have)) -ge $needed ] || finish "FAILED stick too small: $needed MiB needed, $((free + have)) available"
 
-[ -s report.txt ] || { cat /proc/version /proc/partitions /proc/mtd; mount; df -k; ps; } > report.txt 2>&1
 archive
 image mmcblk1 16
 for d in $LIST; do image $d; done

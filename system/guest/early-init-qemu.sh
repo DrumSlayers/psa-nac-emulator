@@ -13,6 +13,19 @@ mount -o ro,noatime,nodiratime -t ext4 /dev/mmcblk1p2 /mnt/mmc_ovip && touch /ru
 mount -o rw,noatime,nodiratime -t ext4 /dev/mmcblk1p3 /mnt/mmc_ovip_rw && touch /run/emmc_mounted_rw
 touch /run/nand_mounted_rw /run/data_mnt_wt_mounted /tmp/block-panel-caching
 
+# a NAC without NAND: its persistence library looks for /dev/emmc, then reads /dev/emmcboot0 and /dev/emmcp1. In the
+# car udev and iio-starter.service make these links; that unit also changes files of sysfs that only a real eMMC has,
+# and failed on them
+if [ -e /dev/mmcblk1boot0 ]; then
+    ln -s mmcblk1p1 /dev/mmcblk1                # the whole eMMC is not there: it only has to open
+    ln -s mmcblk1 /dev/emmc
+    ln -s mmcblk1p1 /dev/emmcp1
+    ln -s mmcblk1boot0 /dev/emmcboot0
+    echo 1 > /run/emmcboot0.force_ro            # written before each write to the boot partition, see src/vucshim.c
+    mkdir -p /run/systemd/system/iio-starter.service.d
+    printf '[Service]\nExecStartPre=\n' > /run/systemd/system/iio-starter.service.d/qemu.conf
+fi
+
 # vehicle microcontroller: vucd (car.py on the host answers), the device nodes some programs
 # check before opening them, and /dev/gyro, which SensorFramework's unit waits for
 : > /run/pcl-erg-daemons          # libpclerg.so: the persistence daemons run here, writes go to them

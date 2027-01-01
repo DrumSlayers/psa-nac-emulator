@@ -41,6 +41,8 @@ static int redirect(const char *symbol, const char *path, int flags, mode_t mode
             return vuc_connect(path + 9, flags);
         if (!strcmp(path, "/sys/bus/vuc/drivers/vuc_rtp/sync_state"))
             path = "/run/vuc.sync_state";
+        else if (!strcmp(path, "/sys/class/block/mmcblk1boot0/force_ro"))      /* made by early-init-qemu.sh */
+            path = "/run/emmcboot0.force_ro";
     }
     if (!*real)
         *(void **)real = dlsym(RTLD_NEXT, symbol);
