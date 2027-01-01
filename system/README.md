@@ -102,6 +102,11 @@ and stops), the rear camera (the parking aid is off), wireless Android Auto (no 
   third column is the time since boot in 0.1 ms.
 - A crash is one line in the kernel log: `crash: pid=... signal=... PROGRAM`. An empty file `guest/cores` (`RUNDIR/guest/cores` while the system runs) keeps the
   first core of each program in `RUNDIR/out`; with program names in it, one per line, only theirs.
+- The car's own crash reports: a real NAC keeps them on the third partition of its eMMC, in
+  `/mnt/mmc_ovip_rw/media/datastore_rw/var/local/sem`: `cores/` (one archive for each crash,
+  `crash.PROGRAM-TIME-full.tar`) and `spy/`. If your dump has `mmcblk1p3`, those of your car are there, at the same
+  path in the emulated NAC. They come from a car in use and can hold personal data: do not publish them. Whether the
+  emulated NAC adds its own there was not tried.
 In the NAC, files of `/qemu` open by their path, but its directories can list as empty (`ls /qemu` shows nothing
 when the PC's folder is on ext4): give full paths. The units of `guest/units` are passed as one archive for that
 reason.
