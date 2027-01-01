@@ -22,6 +22,7 @@ Front panel (the server says "caps rx key" to each new client):
   vuckey HEX         these bytes as one read() of /dev/vuc_key
   vuckey2 HEX        the same on /dev/vuc_key2 (volume, mute, standby)
 """
+import contextlib
 import os
 import selectors
 import signal
@@ -170,7 +171,8 @@ def main(run):
                     client = server.accept()[0]
                     sel.register(client, selectors.EVENT_READ, "client")
                     clients[client] = b""
-                    client.send(b"caps rx key\n", socket.MSG_NOSIGNAL)
+                    with contextlib.suppress(OSError):          # it has sent its line and left: the line is read below
+                        client.send(b"caps rx key\n", socket.MSG_NOSIGNAL)
                     continue
                 if key.data == "client":
                     client = key.fileobj
