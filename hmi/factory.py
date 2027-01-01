@@ -82,6 +82,7 @@ KEYS = {name: number for number, name in enumerate("climate nav car media apps c
 PRESS, SHORT, LONG, VERY_LONG, VERY_VERY_LONG, RELEASE = 0, 5, 6, 7, 8, 9
 # (seconds held, press type) sent during the press. ASSUMED: the real thresholds are in the VuC's firmware
 VERY_LONG_TYPES = (5, VERY_LONG), (10, VERY_VERY_LONG)
+GONE = object()          # owner of a key that is down, once its client has left
 USER_ON = bytes([0xC1, 0x02, 0x02])      # answer to the lifecycle reader of libNodeStateMachine
 
 ENV = {
@@ -159,7 +160,7 @@ class Factory:
         self.sel = selectors.DefaultSelector()
         self.vuc = {}            # channel -> connected sockets
         self.pending = []        # (time, channel, message)
-        self.held = {}
+        self.held = {}           # front panel key -> (time it went down, client)
         self.partial = {}        # keys client -> line not yet ended
 
     def spawn(self, name, argv, **kw):
@@ -208,14 +209,37 @@ class Factory:
         with os.fdopen(fd, "w") as f:
             f.write(line + "\n")
 
-    def key_line(self, line):
+    def cancel(self, number):
+        """Takes what a key still had to send out of pending; returns how many messages."""
+        waiting = [p for p in self.pending if p[1] == "key" and p[2][2] == number]
+        for item in waiting:
+            self.pending.remove(item)
+        return len(waiting)
+
+    def let_go(self, client):
+        """A client that leaves with a key down: no very long press leaves without it (Ctrl-C during "key car 12"
+        opened the engineering menu), and one that has begun ends. Before that the key waits for its "up", which may
+        come from another connection."""
+        for name in [n for n, (_, owner) in self.held.items() if owner is client]:
+            if self.cancel(KEYS[name]) == len(VERY_LONG_TYPES):
+                self.held[name] = self.held[name][0], GONE
+            else:
+                del self.held[name]
+                self.send("key", bytes([5, 1, KEYS[name], RELEASE]))
+
+    def key_line(self, line, client=None):
         words = line.split()
         if not words:
             return
         if words[0] == "car":
             self.car_command(" ".join(words[1:]))
         elif words[0] in ("vuckey", "vuckey2") and len(words) == 2:
-            self.send("key" if words[0] == "vuckey" else "key2", bytes.fromhex(words[1]))
+            message = bytes.fromhex(words[1])
+            if words[0] == "vuckey" and message[:2] == b"\x05\x01" and message[3:4] in (b"\x05", b"\x06", b"\x09"):
+                self.cancel(message[2])             # released, in raw bytes
+                for name in [n for n in self.held if KEYS[n] == message[2]]:
+                    del self.held[name]
+            self.send("key" if words[0] == "vuckey" else "key2", message)
         elif words[0] == "key" and len(words) == 3:
             name, down = words[1], words[2] == "down"
             if name in ("volume+", "volume-"):
@@ -223,16 +247,15 @@ class Factory:
                     self.send("key2", bytes([5, 2, 0, 1 if name == "volume+" else 0xFF]))
             elif name in KEYS:
                 now = time.monotonic()
-                waiting = [p for p in self.pending if p[1] == "key" and p[2][2] == KEYS[name]]
-                for item in waiting:
-                    self.pending.remove(item)
+                waiting = self.cancel(KEYS[name])
                 if down:
-                    self.held[name] = now
+                    self.held[name] = now, client
                     self.pending += [(now + s, "key", bytes([5, 1, KEYS[name], t])) for s, t in VERY_LONG_TYPES]
                     self.send("key", bytes([5, 1, KEYS[name], PRESS]))
                 elif name in self.held:
-                    press = LONG if now - self.held.pop(name) >= 0.8 else SHORT
-                    if len(waiting) == len(VERY_LONG_TYPES):        # else a very long press type has left already
+                    since, owner = self.held.pop(name)
+                    press = LONG if now - since >= 0.8 else SHORT
+                    if waiting == len(VERY_LONG_TYPES) or owner is GONE:    # else a very long type has left already
                         self.send("key", bytes([5, 1, KEYS[name], press]))
                     self.send("key", bytes([5, 1, KEYS[name], RELEASE]))
 
@@ -258,11 +281,12 @@ class Factory:
                 if kind == "vuc":
                     self.vuc[tag].remove(key.fileobj)
                 self.partial.pop(key.fileobj, None)
+                self.let_go(key.fileobj)
                 key.fileobj.close()
             elif kind == "keys":
                 *lines, self.partial[key.fileobj] = (self.partial.get(key.fileobj, b"") + data).split(b"\n")
                 for line in lines:
-                    self.key_line(line.decode(errors="replace"))
+                    self.key_line(line.decode(errors="replace"), key.fileobj)
             else:
                 print(f"{time.monotonic():.3f} vuc {tag} rx {data.hex()}", file=self.vuclog)
                 if tag == "sys" and data[:1] == b"\xc1" and not any(data[1:]):

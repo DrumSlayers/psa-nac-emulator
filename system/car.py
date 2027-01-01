@@ -45,6 +45,7 @@ KEYS = {name: number for number, name in enumerate("climate nav car media apps c
 PRESS, SHORT, LONG, VERY_LONG, VERY_VERY_LONG, RELEASE = 0, 5, 6, 7, 8, 9
 # (seconds held, press type) sent during the press. ASSUMED: the real thresholds are in the VuC's firmware
 VERY_LONG_TYPES = (5, VERY_LONG), (10, VERY_VERY_LONG)
+GONE = object()          # owner of a key that is down, once its client has left
 USER_ON = bytes([0xC1, 0x02, 0x02])      # RTP lifecycle frame: type 2, mode 2 (libNodeStateMachine)
 
 
@@ -89,14 +90,29 @@ def injected(line):
         return None
 
 
-def key_messages(words, held, pending):
-    """(device, message) list for a client's 'key NAME down|up' or 'vuckey[2] HEX' line; held: name -> press time.
-    What leaves later, if the key stays down, goes to pending: (time, device, message)."""
+def cancel(number, pending):
+    """Takes what a key still had to send out of pending; returns how many messages."""
+    waiting = [p for p in pending if p[1] == KEY and p[2][2] == number]
+    for item in waiting:
+        pending.remove(item)
+    return len(waiting)
+
+
+def key_messages(words, held, pending, client=None):
+    """(device, message) list for a client's 'key NAME down|up' or 'vuckey[2] HEX' line; held: name -> (press time,
+    client). What leaves later, if the key stays down, goes to pending: (time, device, message)."""
     if len(words) == 2 and words[0] in (b"vuckey", b"vuckey2"):
         try:
-            return [(KEY if words[0] == b"vuckey" else KEY2, bytes.fromhex(words[1].decode()))]
+            message = bytes.fromhex(words[1].decode())
         except ValueError:
             return []
+        if words[0] == b"vuckey2":
+            return [(KEY2, message)]
+        if len(message) > 3 and message[:2] == b"\x05\x01" and message[3] in (SHORT, LONG, RELEASE):
+            cancel(message[2], pending)                 # released, in raw bytes
+            for name in [n for n in held if KEYS[n] == message[2]]:
+                del held[name]
+        return [(KEY, message)]
     if len(words) != 3 or words[0] != b"key":
         return []
     name, down = words[1].decode(errors="replace"), words[2] == b"down"
@@ -105,20 +121,33 @@ def key_messages(words, held, pending):
     if name not in KEYS:
         return []
     now = time.monotonic()
-    waiting = [p for p in pending if p[1] == KEY and p[2][2] == KEYS[name]]
-    for item in waiting:
-        pending.remove(item)
+    waiting = cancel(KEYS[name], pending)
     if down:
-        held[name] = now
+        held[name] = now, client
         pending += [(now + s, KEY, bytes([5, 1, KEYS[name], t])) for s, t in VERY_LONG_TYPES]
         return [(KEY, bytes([5, 1, KEYS[name], PRESS]))]
     if name not in held:
         return []
-    press = LONG if now - held.pop(name) >= 0.8 else SHORT
+    since, owner = held.pop(name)
+    press = LONG if now - since >= 0.8 else SHORT
     release = (KEY, bytes([5, 1, KEYS[name], RELEASE]))
-    if len(waiting) < len(VERY_LONG_TYPES):         # a very long press type has left already
+    if waiting < len(VERY_LONG_TYPES) and owner is not GONE:        # a very long press type has left already
         return [release]
     return [(KEY, bytes([5, 1, KEYS[name], press])), release]
+
+
+def let_go(client, held, pending):
+    """A client that leaves with a key down: no very long press leaves without it (Ctrl-C during "key car 12" opened
+    the engineering menu), and one that has begun ends. Before that the key waits for its "up", which may come from
+    another connection."""
+    out = []
+    for name in [name for name, (_, owner) in held.items() if owner is client]:
+        if cancel(KEYS[name], pending) == len(VERY_LONG_TYPES):
+            held[name] = held[name][0], GONE
+        else:
+            del held[name]
+            out.append((KEY, bytes([5, 1, KEYS[name], RELEASE])))
+    return out
 
 
 def main(run):
@@ -138,7 +167,7 @@ def main(run):
         server.listen()
         sel.register(server, selectors.EVENT_READ, "accept")
         clients = {}                     # socket -> partial line
-        held = {}                        # front panel key -> time it went down
+        held = {}                        # front panel key -> (time it went down, client)
         can, buf, seen = None, b"", set()
         strict = True                    # the mode of the virtual car, which holds it: see vuc.MODE_QUERY
         pending = []                     # (time, device, data) to send to the guest
@@ -149,10 +178,16 @@ def main(run):
         def send(dev, data):
             link.sendall(struct.pack("<BBH", dev, 0, len(data)) + data)
 
+        def press(dev, message):
+            print(f"{time.strftime('%T')} {NAMES[dev]} tx {message.hex()}", file=log)
+            send(dev, message)
+
         def drop(client):
             sel.unregister(client)
             del clients[client]
             client.close()
+            for dev, message in let_go(client, held, pending):
+                press(dev, message)
 
         def publish(line):
             for client in list(clients) if line else ():
@@ -165,7 +200,7 @@ def main(run):
             now = time.monotonic()
             for item in [p for p in pending if p[0] <= now]:
                 pending.remove(item)
-                send(item[1], item[2])
+                (press if item[1] == KEY else send)(item[1], item[2])
             for key, _ in sel.select(max(0, min(p[0] for p in pending) - now) if pending else None):
                 if key.data == "accept":
                     client = server.accept()[0]
@@ -196,9 +231,8 @@ def main(run):
                                     os.close(fd)
                             except OSError as e:
                                 print(f"{time.strftime('%T')} {command!r} lost: {e}", file=log)
-                        for dev, message in key_messages(line.split(), held, pending):
-                            send(dev, message)
-                            print(f"{time.strftime('%T')} {NAMES[dev]} tx {message.hex()}", file=log)
+                        for dev, message in key_messages(line.split(), held, pending, client):
+                            press(dev, message)
                     continue
                 if key.data == "can":
                     data = can.recv(4096)

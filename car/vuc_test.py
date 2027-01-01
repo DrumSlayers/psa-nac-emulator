@@ -19,6 +19,8 @@ from bsi import Bsi, Car
 from replay import Replay
 from vehicle import Vehicle
 
+HERE = os.path.dirname(os.path.abspath(__file__))
+
 
 def message(kind, can_id, data):
     return bytes((0x42, kind)) + can_id.to_bytes(2, "big") + bytes((len(data),)) + data
@@ -398,6 +400,90 @@ class WholeSystem(unittest.TestCase):
         self.assertEqual(self.both_ways(2), {f"{way} {i} " + "02" * 8 for way in ("tx", "rx") for i in ("268", "7a0")})
         self.command("vuc=strict")
         self.assertEqual(self.both_ways(3), {"rx 268 " + "03" * 8})
+
+    def key(self):
+        """Next message on /dev/vuc_key."""
+        self.guest.settimeout(3)                        # less than the 5 s of the very long press
+        head, data = self.guest.recv(4, socket.MSG_WAITALL), self.guest.recv(4, socket.MSG_WAITALL)
+        self.assertEqual(head, bytes((2, 0, 4, 0)))
+        return data.hex()
+
+    def test_a_press_by_guest_py_and_one_over_two_connections(self):
+        subprocess.run([sys.executable, "-B", f"{HERE}/../system/guest.py", "-d", self.run_dir, "key", "car"], check=True)
+        self.assertEqual([self.key() for _ in range(3)], ["05010200", "05010205", "05010209"])
+        for way in ("down", "up"):
+            with socket.socket(socket.AF_UNIX) as s:
+                s.connect(f"{self.run_dir}/can.sock")
+                s.sendall(f"key media {way}\n".encode())
+            if way == "down":
+                self.assertEqual(self.key(), "05010300")
+        self.assertEqual([self.key() for _ in range(2)], ["05010305", "05010309"])
+        with open(f"{self.run_dir}/car.log") as f:
+            self.assertIn("key tx 05010309", f.read())
+
+
+class Keys(unittest.TestCase):
+    """A key that is down: what still has to leave for it, in system/car.py and hmi/factory.py."""
+
+    def setUp(self):
+        for folder in ("system", "hmi"):
+            sys.path.insert(0, f"{HERE}/../{folder}")
+            self.addCleanup(sys.path.remove, f"{HERE}/../{folder}")
+        import car
+        import factory
+        self.held, self.pending, self.sent = {}, [], []
+        screens = factory.Factory("/nowhere")
+        screens.send = lambda channel, data: self.sent.append(data.hex())
+
+        def line(text, client):
+            self.sent += [m.hex() for _, m in car.key_messages(text.encode().split(), self.held, self.pending, client)]
+
+        def leave(client):
+            self.sent += [m.hex() for _, m in car.let_go(client, self.held, self.pending)]
+        self.places = (("system", line, leave, self.held, self.pending),
+                       ("hmi", screens.key_line, screens.let_go, screens.held, screens.pending))
+
+    def check(self, steps, sent):
+        for place, line, leave, held, pending in self.places:
+            with self.subTest(place):
+                self.sent.clear()
+                for step in steps:
+                    if step == "leave":
+                        leave(self)
+                        self.assertEqual(pending, [])
+                    elif step == "5 s":
+                        pending.pop(0)
+                    else:
+                        line(step, self)
+                self.assertEqual((self.sent, held, pending), (sent, {}, []))
+
+    def test_short_press(self):
+        self.check(["key car down", "key car up"], ["05010200", "05010205", "05010209"])
+
+    def test_the_up_of_another_connection_ends_the_press(self):
+        self.check(["key car down", "leave", "key car up"], ["05010200", "05010205", "05010209"])
+
+    def test_a_client_that_leaves_during_a_very_long_press_ends_it(self):
+        self.check(["key car down", "5 s", "leave"], ["05010200", "05010209"])
+
+    def test_a_release_in_raw_bytes_ends_the_press(self):
+        self.check(["key car down", "vuckey 05010209"], ["05010200", "05010209"])
+
+    def test_hmi_ctl_presses_a_key(self):
+        import factory
+        with tempfile.TemporaryDirectory() as run:
+            screens = factory.Factory(run)
+            screens.send = lambda channel, data: self.sent.append(data.hex())
+            screens.listen(f"{run}/keys.sock", socket.SOCK_STREAM, "keys")
+            client = subprocess.Popen([sys.executable, "-B", f"{HERE}/../hmi/src/nac.py", "-d", run, "key", "climate"])
+            end = time.monotonic() + 10
+            while len(self.sent) < 3 and time.monotonic() < end:
+                screens.serve(0.05)
+            self.assertEqual(client.wait(10), 0)
+            for key in list(screens.sel.get_map().values()):
+                key.fileobj.close()
+            screens.sel.close()
+        self.assertEqual(self.sent, ["05010000", "05010005", "05010009"])
 
 
 @unittest.skipUnless(shutil.which("cc"), "no C compiler")

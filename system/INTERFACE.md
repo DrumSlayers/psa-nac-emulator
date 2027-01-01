@@ -39,7 +39,8 @@
   - in: `rx ID DATA` puts a frame on the car's bus, once (command `can=` of bsi.py, which a `NAC_BSI` must have too;
     bsi.py keeps sending its own state frames). The VuC passes it on to the head unit if it is one the NAC receives.
   - in: `key NAME down|up`, NAME = `climate nav car media apps config phone volume+ volume-`
-    (held 0.8 s or more = long press, 5 s = very long, 10 s = very very long, both sent while still held;
+    (held 0.8 s or more = long press, 5 s = very long, 10 s = very very long, both sent while still held, on a connection that stays
+    open;
     volume: one step on `down`).
   - in: `vuckey HEX` / `vuckey2 HEX`: these bytes as one `read()` of `/dev/vuc_key` / `/dev/vuc_key2`.
   - Front panel keys open their pages (climate, car, apps, config, media, phone, seen on 2026-12-24, `README.md`);
