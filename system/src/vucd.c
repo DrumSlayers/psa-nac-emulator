@@ -154,7 +154,7 @@ int main(int argc, char **argv)
         link_fd = open_link();
     if (link_fd < 0)
         return fprintf(stderr, "vucd: no nac.vuc port\n"), 1;
-    if (argc != 3 && daemon(0, 0))
+    if (argc != 3 && daemon(0, 1))       /* keeps stderr: the console, RUN/serial.log */
         return 1;
     for (;;) {
         p[0] = (struct pollfd){ link_fd, POLLIN, 0 };
