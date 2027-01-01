@@ -421,6 +421,17 @@ class WholeSystem(unittest.TestCase):
         with open(f"{self.run_dir}/car.log") as f:
             self.assertIn("key tx 05010309", f.read())
 
+    def test_a_long_press_by_guest_py_among_many_frames(self):
+        press = subprocess.Popen([sys.executable, "-B", f"{HERE}/../system/guest.py", "-d", self.run_dir, "key", "car", "1.5"])
+        self.addCleanup(press.wait, 10)
+        self.assertEqual(self.key(), "05010200")
+        for i in range(3000):                           # one line each on can.sock, far more than a socket holds
+            self.write(message(1, 0x364, i.to_bytes(8, "big")))
+            if not i % 100:
+                self.lines.clear()
+                self.wait_line("tx ")                   # this client reads
+        self.assertEqual([self.key() for _ in range(2)], ["05010206", "05010209"])
+
 
 class Keys(unittest.TestCase):
     """A key that is down: what still has to leave for it, in system/car.py and hmi/factory.py."""
