@@ -3,6 +3,8 @@
  * output plugin (libwlxs-viv-output.so) uses, preloaded into winston only. Surfaces are plain
  * memory, "addresses" are pointers (32-bit process) and the 2D engine blits with the CPU.
  * Signatures: Vivante HAL headers and the plugin's call sites. */
+#define _GNU_SOURCE
+#include <dlfcn.h>
 #include <linux/fb.h>
 #include <stdarg.h>
 #include <stdint.h>
@@ -87,7 +89,10 @@ void *mmap(void *address, size_t size, int prot, int flags, int fd, off_t offset
         fd = -1;
         offset = 0;
     }
-    return (void *)syscall(SYS_mmap2, address, size, prot, flags, fd, offset >> 12);
+    static void *(*real)(void *, size_t, int, int, int, off_t);
+    if (!real)
+        *(void **)&real = dlsym(RTLD_NEXT, "mmap");
+    return real(address, size, prot, flags, fd, offset);
 }
 
 /* A page flip copies what was drawn in the new page to the first screen of the framebuffer, with write(): the
