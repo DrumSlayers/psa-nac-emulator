@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The PC's graphics card for the programs of the virtual NAC (virtual-nac.sh).
+"""The PC's graphics card for the programs of the virtual NAC (virtual-nac.sh --gpu).
 
-    gpu.py --ask RUNDIR     exit status 0 when the PC has a graphics card to draw with; prints which, or why not
     gpu.py RUNDIR
 
-The second form runs virgl_test_server (virglrenderer) and gives it the connections that the guest's relay (src/virgld.c)
+Runs virgl_test_server (virglrenderer) and gives it the connections that the guest's relay (src/virgld.c)
 sends over RUNDIR/gpu-link.sock, the virtio serial port "nac.gpu".
 
 The Mesa of the NAC's side normally shares memory with the server, by a descriptor passed on the socket: that
@@ -18,18 +17,6 @@ import os, selectors, shutil, signal, socket, struct, subprocess, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA, OPEN, CLOSE = 0, 1, 2
 CREATE_RENDERER, PING = 8, 10
-
-
-def ask(run):
-    """Whether to draw with the graphics card, decided as for the factory screens alone."""
-    sys.path.append(f"{HERE}/../hmi")
-    from factory import graphics_card
-    path = f"{run}/virgl.sock"
-    if os.path.exists(path):                # left by a system that was killed
-        os.unlink(path)
-    gpu, what = graphics_card(path)
-    print(f"virtual-nac: drawing {'with the graphics card' if gpu else 'in software'}: {what}", flush=True)
-    return gpu
 
 
 def server(run):
@@ -180,8 +167,6 @@ class Link:
 
 
 def main():
-    if len(sys.argv) == 3 and sys.argv[1] == "--ask":
-        sys.exit(0 if ask(sys.argv[2]) else 1)
     if len(sys.argv) != 2:
         sys.exit(__doc__)
     run = sys.argv[1]

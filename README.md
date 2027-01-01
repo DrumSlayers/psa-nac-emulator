@@ -100,7 +100,7 @@ Measured on 2026-12-25 on a laptop doing nothing else (Core i7-1185G7, 4 cores a
 | factory screens alone, `hmi` | 22 s, `ready` after 35 s | 3 to 7 s the first time, then 2 to 4 s | everyday work on a page, a library, a daemon |
 | whole system, `system` | 6 to 9 min | 33 to 51 s in the first quarter of an hour, then 15 to 17 s | the last check: the real boot, every program at once |
 | whole system, `system --light` | 4 min 30 s | 9 to 27 s | the same without four costly factory services |
-| whole system, `system --light --gpu` | 4 min 30 s | 13 to 23 s | drawing with the graphics card, the default when there is one; the two lines above: in software |
+| whole system, `system --light --gpu` | 4 min 30 s | 13 to 23 s | an experiment: no gain |
 
 On a PC busy with other work these times double or more ([hmi/README.md](hmi/README.md), [system/README.md](system/README.md)).
 
@@ -216,7 +216,7 @@ Some sections of the folder READMEs use three features: `50_AA_Climate`, `51_Set
 | `NAC_SMP`, `NAC_MEM` | `system` | `8`, `2048` | processors and memory (MiB) of the virtual machine |
 | `NAC_NET_PORTS` | `system --net` | `5288` | TCP ports of the PC that lead to the NAC, as `PORT` or `PC_PORT:NAC_PORT` |
 | `NAC_LOCK` | `system` | unset | a file: a start waits until no other system started with the same file runs |
-| `NAC_GPU` | `hmi`, `system`, `cockpit` | unset | unset: the factory screens and the whole system draw with the PC's graphics card when it can be used, else in software; `0`: always in software; `1`: as `--gpu`, an error when `virgl_test_server` is missing |
+| `NAC_GPU` | `hmi`, `cockpit` | unset | unset: the factory screens draw with the PC's graphics card when it can be used, else in software; `0`: always in software; `1`: as `hmi --gpu`, an error when `virgl_test_server` is missing |
 | `NACU_REF`, `NACU_FEATURES`, `NACU_BASE`, `NACU_THEN` | `setup --mods` | version 1.6; `01 02 03 05 06 07 10`; none; none | version and features of nac_unchained, the answer to feature 06's question about the car's cluster, a command run after its installers ([docs/ANDROID-AUTO.md](docs/ANDROID-AUTO.md)) |
 | `ANDROID_HOME` | `android-auto`, `cockpit` | `~/Android/Sdk` | where `adb` is looked for (`platform-tools/`) when it is not in `PATH` |
 | `BENCH_SERIAL` | `android-auto`, `cockpit` | `emulator-5580` | the phone `adb` talks to |

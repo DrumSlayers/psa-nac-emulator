@@ -18,8 +18,8 @@ python3 guest.py sh 'ps'             # root shell in the NAC
 
 From the top of the repository these are `./nac-emu system ...` and `./nac-emu system-ctl ...`. Arguments after the options go to `qemu-system-arm`. `guest.py` also takes `qmp '{json}'` (one QMP command), `wait-ready`, `sh CMD TIMEOUT` (seconds, 60 by default) and `key NAME SECONDS`. `NAC_APPEND` adds to the kernel command line.
 
-Stop: close the window, Ctrl-C, or SIGTERM to the script; the system also stops when `car.py` (the car) or, when
-drawing with the graphics card, `gpu.py` ends, and says which in its output (the reason is in `RUNDIR/car.err` or `RUNDIR/gpu.err`). Nothing
+Stop: close the window, Ctrl-C, or SIGTERM to the script; the system also stops when `car.py` (the car) or, with
+`--gpu`, `gpu.py` ends, and says which in its output (the reason is in `RUNDIR/car.err` or `RUNDIR/gpu.err`). Nothing
 written by the guest is kept, and the dump is only read. The first start builds `img/` (about 3 GB; a start stopped
 during the build leaves `img/*.partial`, made again at the next start) from the dump (`../data/dump`, the link `setup.sh` made) and Debian
 armhf packages, downloaded from snapshot.debian.org and checked against its index. It needs `qemu-system-arm`, `dtc`,
@@ -60,15 +60,13 @@ about 4 min 30 s instead of 6 to 9 min, and in the minutes that follow a page ta
 51 s (one start each way, the table under "Time of a page"); once the whole system has calmed down, a quarter of
 an hour after its start, two keys took 15 and 17 s there too.
 
-The programs of the NAC draw with the PC's graphics card when it can be used, without any option, as the factory
-screens alone do ([`../hmi`](../hmi/README.md)); one line at the start says what was chosen and why. `NAC_GPU=0` in
-the environment keeps the drawing in software, for the cockpit too; `--gpu` or `NAC_GPU=1` uses the card without
-asking, and the start fails when `virgl_test_server` is missing. A relay in the NAC (`src/virgld.c`) carries each program's
+`--gpu` (experimental) makes the programs of the NAC draw with the PC's graphics card, as the factory screens
+alone do with [`../hmi`](../hmi/README.md)'s `--gpu`. A relay in the NAC (`src/virgld.c`) carries each program's
 connection over a virtio serial port to `gpu.py`, which runs the PC's `virgl_test_server`; no memory can be shared
 with a virtual machine, so the pixels travel in the stream. The screens are complete and answer keys and touches,
 but no gain was measured: the same nine keys took 13 to 23 s with it and 9 to 27 s without (the table below), and
-the relay takes about one emulated processor. With the card the pages are not drawn to the very same points as
-in software: a comparison of captures needs its own pictures.
+the relay takes about one emulated processor. With `--gpu` the pages are not drawn to the very same points as
+without it: a comparison of captures needs its own pictures.
 
 `NAC_SNAPSHOT=off` keeps guest writes in the images across restarts (`guest.py sh sync` before stopping). Do it
 only in a copy of this directory (`cp -a --reflink=auto system my-system`), whose images are then its own, and with
@@ -126,8 +124,6 @@ the simulated car of [`../car`](../car/README.md):
   | `--light` | 9 | 9 to 27 s, half of them within 15 s |
   | `--light --gpu` | 9 | 13 to 23 s, half of them within 15 s |
   | factory screens alone ([`../hmi`](../hmi/README.md)) | 9 | 3 to 7 s the first time, then 2 to 4 s |
-
-  Every line without `--gpu` was measured with the drawing in software (today `NAC_GPU=0`).
 
   In another start with `--light`, 36 keys in a row all brought their page, between 5 and 30 s. A page is drawn
   piece by piece: captures in between show it half drawn. While a page is awaited no thread is saturated; the

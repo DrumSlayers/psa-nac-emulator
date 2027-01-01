@@ -5,8 +5,7 @@
 #   --mods   a modified system: the tree of NAC_ROOTFS, else ../data/rootfs-mods (setup.sh --mods), with the
 #            NAC UNCHAINED services left running (but its touch relay: guest/units/nacu-touchd.service.d)
 #   --coding FILE   lines NAME=HEX: keys of the car's coding with other values for this run (../hmi/README.md)
-#   --gpu    insist on drawing with the PC's graphics card (needs virgl_test_server; gpu.py, README.md); also
-#            NAC_GPU=1. By default it is used when there is one; NAC_GPU=0: never
+#   --gpu    the programs draw with the PC's graphics card (needs virgl_test_server; gpu.py, README.md)
 #   --net    a network card named unifi1 at 172.31.254.1, as the car's Wi-Fi hotspot. NAC_NET_PORTS (5288): TCP
 #            ports of the PC that lead to the NAC, as PORT or PC_PORT:NAC_PORT; the NAC itself reaches nothing
 #   --light  without four factory services that only cost here (guest/units-light: the application installer,
@@ -20,7 +19,6 @@
 # The system stops when the virtual machine stops, and also when car.py (or gpu.py) ends: see DIR/car.err (gpu.err).
 here=$(cd "$(dirname "$0")" && pwd) || exit 1
 run=$here/run display="-display gtk,zoom-to-fit=on,show-menubar=off,window-close=on" masks= coding= gpu= net= light=
-case $NAC_GPU in 0|1) gpu=$NAC_GPU ;; esac          # empty: gpu.py --ask decides
 while :; do
     case $1 in
         --headless) display="-display none"; shift ;;
@@ -30,7 +28,7 @@ while :; do
         --net) net=1; shift ;;
         --light) light=1; shift ;;
         --run-dir) run=$2; shift 2 ;;
-        -h|--help) sed -n '3,19p' "$0"; exit 0 ;;
+        -h|--help) sed -n '3,18p' "$0"; exit 0 ;;
         *) break ;;
     esac
 done
@@ -73,8 +71,7 @@ rm -f "$run"/{sh.sock,vuc-link.sock,gpu-link.sock,qmp.sock,qmp-ready.sock,vnc.so
 python3 "$here/car.py" "$run" > "$run/car.err" 2>&1 &
 car=$!
 [ -z "$net" ] || : > "$run/guest/net"      # read by vm.sh, and in the NAC by early-init-qemu.sh
-[ -n "$gpu" ] || ! python3 "$here/gpu.py" --ask "$run" || gpu=1
-if [ "$gpu" = 1 ]; then
+if [ -n "$gpu" ]; then
     : > "$run/guest/gpu"                    # read in the NAC by early-init-qemu.sh and libvucshim.so
     python3 "$here/gpu.py" "$run" > "$run/gpu.err" 2>&1 &
     link=$!
