@@ -2,9 +2,12 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """The car's answers to what the NAC sends (vehicle.py), without a NAC.   python3 -B vehicle_test.py"""
 import argparse
+import subprocess
+import sys
 import tempfile
 import time
 import unittest
+from pathlib import Path
 
 import vehicle
 from bsi import Bsi
@@ -85,6 +88,45 @@ class Answers(unittest.TestCase):
             self.car.set("DRIVER_GREETING", 2)
         with self.assertRaises(KeyError):
             self.car.find("CRUISE_MENU_INFO_AVAILABILITY")   # in several frames
+
+
+class Anonymous(unittest.TestCase):
+    """tools/profile-from-recording.py --anonymous leaves nothing of the recorded car or of its owner."""
+    # signal -> value "recorded": mileage, delayed charge, preconditioning time, consumption, daily eco score,
+    # language, range, charge of the battery
+    SECRETS = {404: 345678, 709: 1350, 683: 415, 898: 42, 904: 123, 861: 7, 572: 2, 346: 123, 744: 33}
+
+    def profile(self, values):
+        car = Vehicle(profile={})
+        for number, value in values.items():
+            car.set(number, value)
+        vin = {0x336: b"XYZ".ljust(8, b"\0"), 0x3B6: b"SECRET".ljust(8, b"\0"), 0x2B6: b"98765432"}
+        frames = {can_id: bytes(data) for can_id, data in car.frames.items()} | vin
+        lines = []
+        for number, (can_id, byte, bit, length, _) in car.signals.items():
+            if can_id in frames:
+                lines.append(f"10:00:00.000\t{number}\t{vehicle.get(frames[can_id], byte, bit, length):x}\n")
+        tool = Path(__file__).resolve().parent.parent / "tools/profile-from-recording.py"
+        with tempfile.TemporaryDirectory() as d:
+            recording = Path(d) / "drive.tsv"
+            recording.write_text("".join(lines))
+            out = subprocess.run([sys.executable, "-B", tool, "--anonymous", recording, "10:00:01"],
+                                 capture_output=True, text=True, check=True).stdout
+            profile = Path(d) / "profile.txt"
+            profile.write_text(out)
+            return Vehicle(profile=vehicle.load_profile((profile,)))
+
+    def test_identity_and_habits_are_replaced(self):
+        car = self.profile(self.SECRETS)
+        for number, value in self.SECRETS.items():
+            self.assertNotEqual(car.value(number), value, car.find(number)[4])
+        sent = b"".join(bytes(frame) for frame in car.frames.values())
+        for piece in (b"XYZ", b"SECRET", b"98765432"):
+            self.assertNotIn(piece, sent)
+
+    def test_a_car_without_a_traction_battery_gets_none(self):
+        car = self.profile({404: 345678, 346: 0, 744: 0})
+        self.assertEqual((car.value(346), car.value(744)), (0, 0))
 
 
 class Commands(unittest.TestCase):

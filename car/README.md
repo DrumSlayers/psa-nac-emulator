@@ -61,11 +61,13 @@ Your own car: record it ([docs/MODDING.md](../docs/MODDING.md), recipe 5), then
 ../tools/profile-from-recording.py drive.tsv 18:05:30 > profile.local.txt    # a time at standstill, engine running
 ```
 
-`--anonymous` (before the file) replaces the VIN, mileage, service and trip data with invented values and parks the car: it is how `profile.txt` was made. `profile.local.txt` is read in place of `profile.txt`. Without `--anonymous` it holds your VIN and mileage: it is in `.gitignore`, keep it there.
+`--anonymous` (before the file) replaces the VIN, mileage, service and trip data, and the owner's habits (charge and climate schedules, consumption and eco driving histories, language), with invented or empty values and parks the car: it is how `profile.txt` was made. `profile.local.txt` is read in place of `profile.txt`. Without `--anonymous` it holds your VIN and mileage: it is in `.gitignore`, keep it there.
 
 ## Another car
 
 `NAC_CAR=electric ./virtual-sf.sh …` (words of [../docs/CARS.md](../docs/CARS.md), the default of `--car` elsewhere) changes the few signals that go with the choice (`models.py`): today the charge of a traction battery, `BATTERY_STATUS` of `0x3E0`. `reset` keeps the choice.
+
+A choice of car can also start from a state recorded in such a car, `profile-MODEL.txt` ([../docs/CARS.md](../docs/CARS.md)).
 
 ## Your own daemon next to SensorFramework
 

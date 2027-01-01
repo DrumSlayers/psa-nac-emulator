@@ -185,6 +185,8 @@ MODELS = {
 }
 # seen on the factory screens of the one dump tried (2027-01-01): the brand's skin, the model's own pictures,
 # the pages of the powertrain
+# carlines whose pictures a real Corsa-e has in its dump (folders carline_N+1), not seen on screen here
+ELSEWHERE = {"opel": (6, 7, 8, 9, 16)}
 SEEN_BRANDS = ("peugeot", "citroen", "ds", "opel", "vauxhall", "toyota", "fiat")
 SEEN_MODELS = ("508", "208", "e-208", "508-pse", "508-hybrid", "ds7")
 SEEN_POWERTRAINS = ("petrol", "diesel", "phev", "phev-4wd", "electric")
@@ -340,6 +342,15 @@ def pictures(brand, carline=None, universes=UNIVERSES):
     return folder.is_dir()
 
 
+def state_file(spec):
+    """The CAN state recorded in a real car of this choice, made anonymous, when there is one: car/profile-MODEL.txt."""
+    choice = parse(spec)
+    if choice.model is None or choice.powertrain != MODELS[choice.model].powertrain:
+        return None
+    path = HERE / f"profile-{choice.model}.txt"
+    return path if path.exists() else None
+
+
 def remarks(spec):
     """What is not sure about a choice, one line each."""
     choice = parse(spec)
@@ -411,6 +422,8 @@ def listing(which=None):
             name = key or f"carline-{number}"
             real = MODELS[key].real if key else "-"
             seen = ", seen on screen" if key in SEEN_MODELS else ""
+            if not pictures(brand, number) and number in ELSEWHERE.get(family(brand), ()):
+                seen += ", pictures present in a Corsa-e dump"
             if key and MODELS[key].coding:
                 seen += f", values from a real {MODELS[key].name}"
             yield f"  {name:18} {number:2}  {names:38.38} {real:24} pictures {yes[pictures(brand, number)]}{seen}"

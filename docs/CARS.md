@@ -30,7 +30,7 @@ The factory screens keep the choice in their run directory (`car-choice.txt`), a
 | | `BTEL_DAT_DG_HY_MTH_000_1`, `BTEL_DAT_DG_BEV_000_1` | combustion engine, battery electric |
 | | `BTEL_DAT_DG_HY_MELAR_000_1`, `BTEL_ELECTRICAL_MOTOR_000_1` | rear electric motor; an electric motor |
 
-And one signal of the simulated car, for a car with a traction battery: the charge, `BATTERY_STATUS` of frame `0x3E0`, at 70 (per cent, drawn on the energy page). No other CAN signal was found to be needed to tell the car; the VIN frames keep the profile's.
+And one signal of the simulated car (unless the car has a recorded state, below), for a car with a traction battery: the charge, `BATTERY_STATUS` of frame `0x3E0`, at 70 (per cent, drawn on the energy page). No other CAN signal was found to be needed to tell the car; the VIN frames keep the profile's.
 
 The Android Auto bench tells the phone the chosen make and model.
 
@@ -82,5 +82,11 @@ In the dump tried, the pictures of carline N are in `HMIResources/Universes/SKIN
 `--car corsa-e` (carline 7, electric) carries **values from a real Corsa-e** (2023), decoded from a diagnostic export of its NAC with the layout the firmware has for its telecoding zones (`etc/SysCfg/CodingCstCodingFile.xml` and `SysCfgMapCodingFile.xml`). Its brand, carline and powertrain keys are the ones above. It also sets the keys that differ from the 508's and are understood (`CORSA_E` in [`car/models.py`](../car/models.py)): default theme, no i-Cockpit application, consumption history and levels of the battery gauge, parking sensors on the sides, park assist, reversing camera, heated and massaging seats, and the menu of the vehicle settings. `--car corsa-f` (carline 6, `P2JO`) comes from the firmware's table alone. Both also with `vauxhall/`.
 
 Seen with the 508's dump: the Opel colours and typeface, the energy application with its statistics and charge pages, "Park Assist" among the driving functions, and a vehicle settings menu without its parking family. **The Opel pictures are not in that dump**: no icons and no drawing of the car. The language and the units, which differ too, are the owner's settings and are not part of the preset; the simulated cluster stays the 508's.
+
+**Its state on the CAN bus** was recorded on a real Corsa-e, made anonymous and published with its owner's consent: [`car/profile-corsa-e.txt`](../car/profile-corsa-e.txt). `--car corsa-e` (and `vauxhall/corsa-e`) starts from it; your `car/profile.local.txt` wins over it. `--car electric` does not use it: these are this car's options and settings.
+
+The recording itself, replayed (`replay=FILE,HH:MM:SS`), drives the factory screens with `--car corsa-e`: the park assist page with its steps, the energy application, the outside temperature. The drawings (energy flows, parking view) need the Opel pictures and stay empty here.
+
+**Pictures**: a real Corsa-e has in its dump the folders `carline_7` (Corsa, combustion), `carline_8` (electric), `carline_9`, `carline_10` (probably Mokka) and `carline_17` (probably Grandland): this agrees with "folder = carline + 1" and with the Opel carlines 6, 7, 8, 9 and 16. Not seen on screen here.
 
 This is about the car. What is particular to a NAC *unit* is not chosen here but found in its dump: a NAC without NAND, first seen on a Corsa F, is handled by `tools/nac-dump-usb.sh`, `setup.sh` and `system/` whatever `--car` says ([DUMP.md](DUMP.md)).

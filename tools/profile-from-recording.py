@@ -9,8 +9,10 @@ and writes one line per CAN frame the NAC receives: identifier, period in ms, 8 
 reads car/profile.local.txt in place of the profile.txt that comes with the emulator.
 
 A profile holds the identity of the car (VIN, mileage, service and trip data): profile.local.txt is in
-.gitignore, keep it there. --anonymous replaces those with invented values and parks the car (gear P, lights
-and instruments of ../cockpit/signals.py at their starting values); it is how profile.txt was made.
+.gitignore, keep it there. --anonymous replaces those, and what tells the owner's habits (charge and climate
+schedules, consumption and eco driving histories, language), with invented or empty values and parks the car
+(gear P, lights and instruments of ../cockpit/signals.py at their starting values). Read the result before you
+give it to anyone: another car may say more than the two it was written from.
 The periods are not in a recording: 100 ms for the frames that change fastest, 1 s for the identity, 500 ms
 for the rest.
 """
@@ -39,6 +41,27 @@ ANONYMOUS_SIGNALS = {404: 234567,                       # mileage: 23456.7 km
                      821: 0, 822: 0}                    # boot and driver's door closed
 
 
+def numbers(first, last, value):
+    return dict.fromkeys(range(first, last + 1), value)
+
+
+# What tells the habits of the owner, in frames the recording has: the schedules of charge and of preconditioning,
+# the histories of consumption and eco driving, the language and the privacy choice
+HABITS = {572: 0, 668: 2,                                   # language: French; privacy mode: as profile.txt
+          709: 0, 710: 0,                                   # delayed charge: no time, no target
+          **{n: 0 for n in range(672, 703) if n != 685},    # preconditioning: no schedule (685: the car has it)
+          751: 0, **numbers(745, 750, 0xFF),                # consumption history of a hybrid, eco time
+          **numbers(812, 814, 0),                           # how long the engine stopped
+          **numbers(849, 857, 15), 858: 14,                 # eco driving scores: none
+          **numbers(859, 865, 14),                          # daily scores of the week: none
+          **numbers(866, 896, 0),                           # eco driving advice
+          **numbers(898, 903, 63), 904: 496,                # electric consumption, by period and of the trip
+          905: 496,
+          **numbers(908, 912, 0)}                           # medals
+# Only where the car says something: a car without a traction battery keeps its zeros
+ELECTRIC = {346: 250, 744: 70}                              # range (km), charge of the traction battery (%)
+
+
 def main():
     args = [a for a in sys.argv[1:] if a != "--anonymous"]
     if len(args) != 2:
@@ -53,6 +76,10 @@ def main():
         for number, value in ANONYMOUS_SIGNALS.items():
             can_id, byte, bit, length, _ = car.signals[number]
             vehicle.put(car.frames.setdefault(can_id, bytearray(8)), byte, bit, length, value)
+        for number, value in [*HABITS.items(), *((n, v) for n, v in ELECTRIC.items() if car.signals[n][0] in car.frames
+                                                and car.value(n))]:
+            if car.signals.get(number, (None,))[0] in car.frames:
+                car.set(number, value)
         for can_id, data in signals.vehicle_frames(signals.VEHICLE, car.frames).items():
             car.frames[can_id] = bytearray(data)
     print("# id  period (ms)  8 bytes           name in ../cockpit/can-table.txt")

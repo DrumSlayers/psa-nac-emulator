@@ -3,7 +3,8 @@
 
 The state starts from profile.txt (a Peugeot 508 II at standstill with the engine running, made anonymous), or
 from profile.local.txt when you made one from a recording of your own car (../tools/profile-from-recording.py).
-Another car chosen (NAC_CAR, models.py) changes the few signals that go with it.
+Another car chosen (NAC_CAR, models.py) changes the few signals that go with it, or, when there is one, starts from
+the state recorded in such a car (profile-MODEL.txt); profile.local.txt wins over it.
 Signals are those of ../cockpit/can-table.txt, addressed by number ("s573") or by name ("DISTANCE_UNIT",
 "0x260.DISTANCE_UNIT" when several frames have that name).
 
@@ -80,13 +81,21 @@ def load_profile(paths=PROFILES):
     return out
 
 
+def profile_paths(spec):
+    """Where the state of the car `spec` is read, the first file that exists: the user's, the recorded one of that
+    car, the emulator's."""
+    recorded = models.state_file(spec)
+    return (PROFILES[0], *([recorded] if recorded else []), *PROFILES[1:])
+
+
 class Vehicle:
     def __init__(self, profile=None, clock=time.time):
         self.signals, self.names = load_table()
-        self.profile = load_profile() if profile is None else profile
+        self.given = profile            # a caller's own state: a choice then only changes its signals
+        self.choice = os.environ.get("NAC_CAR", "")
+        self.profile = load_profile(profile_paths(self.choice)) if profile is None else profile
         self.wall = clock
         self.dropped = set()
-        self.choice = os.environ.get("NAC_CAR", "")
         self.reset()
 
     def reset(self):
@@ -105,6 +114,16 @@ class Vehicle:
         """The signals of the car `spec` (models.py) in place of the profile's, "" the profile's own."""
         self.choice = spec
         wanted = models.signals(spec)
+        if self.given is None:
+            paths = profile_paths(spec)
+            profile = load_profile(paths)
+            if profile != self.profile:
+                self.profile = profile
+                self.reset()            # comes back here, with that state
+                return
+            recorded = models.state_file(spec)
+            if recorded and next(path for path in paths if path.exists()) == recorded:
+                wanted = {}             # a recorded car says itself what it has
         for key in models.CAN_SIGNALS:
             can_id, byte, bit, length, _ = self.find(key)
             if can_id in self.frames and can_id in self.profile:

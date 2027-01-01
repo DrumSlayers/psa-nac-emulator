@@ -269,6 +269,10 @@ class Bus(QObject):
     def choose_car(self, spec):
         """Another car (../car/models.py): the signals that go with it."""
         self.sim.vehicle.choose(spec)
+        # its state may be another car's altogether: the Vehicle panel's instruments go back into it
+        self._instruments(self._v)
+        self.sim.vehicle.period.update(signals.PERIODS)
+        self.resend()
 
     def _instruments(self, v):
         """Puts the state `v` of the Vehicle panel in the car's frames."""

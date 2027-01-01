@@ -36,3 +36,6 @@ nac-dump/
 system.tar
 *.part[0-9][0-9][0-9][0-9]
 /car/profile.local.txt
+# states recorded in someone's car: committed only with that owner's consent, each named here
+/car/profile-*.txt
+!/car/profile-corsa-e.txt

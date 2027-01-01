@@ -89,7 +89,7 @@ With the factory screens running, `./nac-emu hmi-ctl car LINE` does the same.
 
 ## 5. Replay a drive from your car
 
-`tools/signal-recorder.py NAC_IP FILE [SECONDS]` records, from the PC and read-only (D-Bus over SSH, subscriptions only), every CAN signal SensorFramework knows. Without SECONDS it records until Ctrl-C.
+`tools/signal-recorder.py NAC_IP FILE [SECONDS]` records, from the PC and read-only (D-Bus over SSH, subscriptions only), every CAN signal SensorFramework knows. Without SECONDS it records until Ctrl-C. Used on a 508 and on a Corsa-e (a NAC without NAND): there too every one of the 596 signals had a value, and none was wider than the table says.
 
 The recorder logs in as root without a password prompt (`ssh -oBatchMode=yes`): put your public key in root's `authorized_keys` on the NAC first.
 

@@ -7,6 +7,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import models
 from vehicle import Vehicle
@@ -108,6 +109,28 @@ class SimulatedCar(unittest.TestCase):
         self.assertEqual(car.value(self.BATTERY), 70)
         car.choose("diesel")
         self.assertEqual(car.value(self.BATTERY), empty)
+
+    def test_a_recorded_state_is_the_start_of_its_car_only(self):
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(models, "HERE", Path(d)):
+            (Path(d) / "profile-corsa-e.txt").write_text("3E0  500  2a00000000000000\n")
+            car = Vehicle()
+            car.choose("")
+            usual = car.value(self.BATTERY)
+            car.choose("vauxhall/corsa-e")
+            self.assertEqual((car.value(self.BATTERY), list(car.frames)), (42, [0x3E0]))
+            car.reset()
+            self.assertEqual(car.value(self.BATTERY), 42)
+            car.choose("corsa-e/petrol")                 # not the car that was recorded
+            self.assertEqual(car.value(self.BATTERY), usual)
+            self.assertGreater(len(car.frames), 1)
+
+    def test_the_recorded_state_in_the_tree_is_anonymous(self):
+        car = Vehicle()
+        car.choose("corsa-e")
+        self.assertEqual([bytes(car.frames[i]).rstrip(b"\0") for i in (0x336, 0x3B6, 0x2B6)],
+                         [b"VR3", b"EMU508", b"00000001"])
+        # mileage, range, charge, delayed charge, language
+        self.assertEqual([car.value(n) for n in (404, 346, 744, 709, 572)], [234567, 250, 70, 0, 0])
 
     def test_the_environment_chooses_at_the_start(self):
         before = os.environ.get("NAC_CAR")
