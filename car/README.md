@@ -139,6 +139,8 @@ Try it with `stop=ID`, or "Cut the heartbeat" in the cockpit.
 
 Read in the VuC's firmware 44.07.33.32, not compared with a real NAC. The frames sent only on change were also seen on a NAC of 42.01.72.32. A new connection of the plugin is taken for a start of the NAC. Not modelled: see the top of `vuc.py`.
 
+What the VuC is, its devices and what this means for a mod: [docs/VUC.md](../docs/VUC.md).
+
 ### Permissive mode
 
 The rules above are the **strict** mode, the default at each start and the only one that tells what a car would do. `vuc=open` (or "VuC filter: Permissive" in the cockpit's Bus panel) lifts them, to see further into a mod:
