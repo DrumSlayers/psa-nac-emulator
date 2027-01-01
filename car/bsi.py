@@ -350,7 +350,8 @@ class Bsi:
                 return True
             except BlockingIOError:
                 # reader behind (SensorFramework under qemu-arm on a loaded PC, a paused virtual machine): this
-                # frame is skipped and the next cycle carries it. Dropping the plugin here left the car silent for
+                # frame is skipped; the caller makes the VuC forget it, so that the next cycle carries it even if it
+                # has not changed. Dropping the plugin here left the car silent for
                 # the rest of the session, as the plugin says "ready" only once.
                 pass
             except OSError:

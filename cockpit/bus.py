@@ -68,7 +68,7 @@ class _SimCar(bsi.Bsi):
             conn.send(message, bsi.socket.MSG_DONTWAIT | bsi.socket.MSG_NOSIGNAL)
             return True
         except BlockingIOError:
-            pass                                 # NAC late: frame skipped, the next cycle carries it (bsi.Bsi.send)
+            pass                                 # NAC late: frame skipped, forgotten by the caller, so sent again (bsi.Bsi.send)
         except OSError:
             self.drop(conn)
         return False

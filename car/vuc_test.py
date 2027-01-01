@@ -5,6 +5,7 @@
     python3 -B vuc_test.py
 """
 import os
+import shutil
 import socket
 import struct
 import subprocess
@@ -397,6 +398,48 @@ class WholeSystem(unittest.TestCase):
         self.assertEqual(self.both_ways(2), {f"{way} {i} " + "02" * 8 for way in ("tx", "rx") for i in ("268", "7a0")})
         self.command("vuc=strict")
         self.assertEqual(self.both_ways(3), {"rx 268 " + "03" * 8})
+
+
+@unittest.skipUnless(shutil.which("cc"), "no C compiler")
+class GuestDaemon(unittest.TestCase):
+    """system/src/vucd.c built for the PC, this test at the other end of its link."""
+
+    def test_a_late_program_gets_every_message_in_order(self):
+        folder = tempfile.TemporaryDirectory(prefix="vucd-")
+        self.addCleanup(folder.cleanup)
+        here, run = os.path.dirname(os.path.abspath(__file__)), folder.name
+        subprocess.run(["cc", "-O1", "-Wall", "-Werror", "-Wno-format-truncation", "-o", f"{run}/vucd",
+                        f"{here}/../system/src/vucd.c"], check=True)
+        link = socket.socket(socket.AF_UNIX)
+        self.addCleanup(link.close)
+        link.bind(f"{run}/link")
+        link.listen()
+        link.settimeout(10)
+        daemon = subprocess.Popen([f"{run}/vucd", f"{run}/vuc", f"{run}/link"])
+        self.addCleanup(daemon.wait, 10)
+        self.addCleanup(daemon.terminate)
+        host = link.accept()[0]
+        self.addCleanup(host.close)
+        host.settimeout(10)
+
+        def program(name, device):
+            s = socket.socket(socket.AF_UNIX, socket.SOCK_SEQPACKET)
+            self.addCleanup(s.close)
+            s.settimeout(10)
+            s.connect(f"{run}/vuc/{name}")
+            self.assertEqual(host.recv(4, socket.MSG_WAITALL), bytes((device, 1, 0, 0)))
+            return s
+
+        can, sys_ = program("can", 0), program("sys", 1)
+        count = 5000                                    # far more than a socket holds
+        for i in range(count):
+            data = message(1, 0x350, i.to_bytes(8, "big"))
+            host.sendall(struct.pack("<BBH", 0, 0, len(data)) + data)
+        host.sendall(struct.pack("<BBH", 1, 0, 3) + b"abc")
+        self.assertEqual(sys_.recv(100), b"abc")        # the other programs do not wait for the late one
+        self.assertEqual([int.from_bytes(can.recv(100)[5:], "big") for _ in range(count)], list(range(count)))
+        can.send(b"still there")
+        self.assertEqual(host.recv(15, socket.MSG_WAITALL), struct.pack("<BBH", 0, 0, 11) + b"still there")
 
 
 if __name__ == "__main__":
