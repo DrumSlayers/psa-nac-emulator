@@ -225,6 +225,8 @@ Some sections of the folder READMEs use three features: `50_AA_Climate`, `51_Set
 
 ## Develop a mod
 
+What passes between your mod and the car is decided by the vehicle microcontroller: [docs/VUC.md](docs/VUC.md).
+
 [docs/MODDING.md](docs/MODDING.md) has the recipes, and says which ones were run:
 
 - run an installer script in a copy of the system and see what it changed, without a car;

@@ -8,11 +8,16 @@ and speaks the plugin's framing, one message per packet:
   SensorFramework -> VuC   42 00 00 00 00 01            ready
                            42 0f <catalogue>            catalogue type acknowledged
                            42 0d                        shutdown
-                           42 01|02 <id:2 BE> <len> <data>   send this CAN frame
-  VuC -> SensorFramework   42 0e <catalogue>            catalogue type (0 sent here)
-                           42 01 <id:2 BE> <len> <data>      received CAN frame
+                           42 01 <id:2 BE> <len> <data>      send this CAN frame
+                           42 02 <id:2 BE> <len> <data>      send this long message (ISO-TP)
+  VuC -> SensorFramework   02 0e <catalogue>            catalogue type (0 sent here)
+                           02 01, 02 02, 02 03 ...      received CAN frame (vuc.py)
 
-It sends every frame the NAC receives from the car, cyclically and on change (vehicle.py: their state, and what
+Of the frames the NAC sends, only those the real VuC puts on the bus reach the car (vuc.py); the others are logged as
+"refused", with the line the VuC writes in its own log. vuc=open lifts these rules, both ways (vuc.py).
+
+The car sends every frame the NAC receives, cyclically and on change; as the real VuC does, vuc.py passes most of them
+on to the NAC only when they change (vehicle.py: their state, and what
 the car does with the settings, presets, clock and buttons the NAC sends). The climate is modelled here: its state
 goes into 0x350, 0x2AD and 0x0F6 (the latter with the outside temperature), and it reacts to the rising edges of
 the button bits of 0x364 like the car.
@@ -24,11 +29,16 @@ Commands, one per line, on stdin or on --control FIFO:
   ignition=off|on|run  (frame 0x0F6: main status, engine, generator)
   sNNN=N or NAME=N  one signal of ../cockpit/can-table.txt, by number or name (0xID.NAME if several frames have it)
   0xID=HEX          the 8 bytes of a frame
+  stop=ID[,ID...]|all  the car does not send these frames any more (after 5 s the VuC gives the NAC default values)
+  resume=ID[,ID...]|all
+  can=ID:HEX        a frame another device of the car sends, once (the car takes its own back at the next cycle)
+  vuc=strict|open   the rules of the real VuC (strict, at each start), or every frame passes (vuc.py)
   sNNN, NAME, 0xID  without "=": writes the value the car holds in the log
   replay=FILE[,HH:MM:SS[,SPEED]]  a trip recorded by signal-recorder.py takes the car's place (replay.py), buttons then
   do nothing;  replay=off  back to the simulated car
 """
 import argparse
+import contextlib
 import heapq
 import json
 import os
@@ -38,6 +48,7 @@ import socket
 import sys
 import time
 
+import vuc
 from vehicle import Vehicle
 
 # button signal id -> (byte, bit mask) in CAN 0x364
@@ -190,6 +201,9 @@ class Bsi:
         self.delay = args.delay / 1000
         self.car = Car()
         self.vehicle = Vehicle()
+        self.vuc = vuc.Receiver()
+        self.strict = True           # the rules of the real VuC (vuc.py); the one place that holds the mode
+        self.watchers = set()        # sockets told of the mode (vuc.MODE_QUERY)
         self.muted = False
         self.replay = None
         self.presses = {}
@@ -274,6 +288,19 @@ class Bsi:
                         else self.vehicle.value(key))
                 self.log(f"value {key} {held}")
                 return
+            elif key in ("stop", "resume"):
+                ids = list(self.vehicle.frames) if value == "all" else [int(i, 16) for i in value.split(",")]
+                if unknown := [f"{i:03X}" for i in ids if i not in self.vehicle.frames]:
+                    raise ValueError(f"the car does not send {', '.join(unknown)}")
+                getattr(self.vehicle, key)(*ids)
+            elif key == "vuc":
+                self.set_strict(vuc.MODES[value])
+            elif key == "can":
+                can_id, data = value.split(":")
+                can_id, data = int(can_id, 16), bytes.fromhex(data)
+                if not 0 <= can_id <= 0x7FF or len(data) > 255:
+                    raise ValueError("11-bit identifier and 255 bytes at most")
+                self.transmit(can_id, data)
             elif key.startswith("0x") and "." not in key:
                 data = bytes.fromhex(value)
                 if len(data) != 8:
@@ -288,10 +315,20 @@ class Bsi:
         except (KeyError, ValueError, OSError):
             self.log("bad command " + line)
 
+    def set_strict(self, strict):
+        self.strict = strict
+        for conn in list(self.watchers):
+            self.tell_mode(conn)
+
+    def tell_mode(self, conn):
+        with contextlib.suppress(OSError):          # gone: found at its next read
+            conn.send(vuc.mode(self.strict), socket.MSG_DONTWAIT | socket.MSG_NOSIGNAL)
+
     def accept(self, _):
         conn, _address = self.listener.accept()
         self.drop()
         self.peer = conn
+        self.vuc.nac_starts()        # a new plugin: taken for that
         self.selector.register(conn, selectors.EVENT_READ, self.receive)
         self.log("plugin connected")
 
@@ -300,21 +337,43 @@ class Bsi:
             self.selector.unregister(self.peer)
             self.peer.close()
             self.peer = None
+            self.watchers.clear()
             self.ready = False
             self.buttons = bytes(8)
             self.log("plugin gone")
 
     def send(self, message):
+        """Whether the plugin has it."""
         if self.peer:
             try:
                 self.peer.send(message, socket.MSG_DONTWAIT)
+                return True
             except BlockingIOError:
                 # reader behind (SensorFramework under qemu-arm on a loaded PC, a paused virtual machine): this
-                # frame is skipped and the next cycle carries it. Dropping the plugin here left the car silent for
+                # frame is skipped; the caller makes the VuC forget it, so that the next cycle carries it even if it
+                # has not changed. Dropping the plugin here left the car silent for
                 # the rest of the session, as the plugin says "ready" only once.
                 pass
             except OSError:
                 self.drop()
+        return False
+
+    def transmit(self, can_id, data, now=None):
+        """A frame on the car's bus: the VuC passes it on to the NAC, or not."""
+        message = self.vuc.message(can_id, data, self.ready, now, self.strict)
+        if message and not self.send(message):
+            self.vuc.forget(can_id)
+
+    def flush_defaults(self, now):
+        """What the VuC gives for the frames the car has stopped sending."""
+        given = []
+        for can_id, message in self.vuc.defaults(self.ready, now, self.strict):
+            if self.send(message):
+                given.append(f"0x{can_id:03x}")
+            else:
+                self.vuc.forget(can_id)
+        if given:
+            self.log("default values for " + " ".join(given))
 
     # A real ECU never sends the same frame twice within a millisecond. The NAC's CAN plugin hands
     # frames to several buffers and threads: such a burst comes out in the wrong order (measured:
@@ -327,14 +386,17 @@ class Bsi:
 
     def flush_vehicle(self, now):
         for can_id, data in self.vehicle.due(now):
-            if self.ready and not self.replay:
-                self.send(bytes((0x42, 0x01)) + can_id.to_bytes(2, "big") + bytes((len(data),)) + data)
+            if not self.replay:
+                self.transmit(can_id, data, now)
 
     def flush_replay(self, now):
         ended = self.replay.finished
         for can_id, data in self.replay.frames(now):
-            if self.ready:
-                self.send(bytes((0x42, 0x01)) + can_id.to_bytes(2, "big") + bytes((len(data),)) + data)
+            if can_id not in self.vehicle.stopped:
+                self.transmit(can_id, data, now)
+        # a recording holds the changes, not each frame the car sent: it never says that a frame had stopped
+        for can_id in self.vuc.heard.keys() - self.vehicle.stopped:
+            self.vuc.present(can_id, now)
         if self.replay.finished and not ended:
             self.log("replay finished, last values held")
 
@@ -346,18 +408,28 @@ class Bsi:
         if not message:
             self.drop()
             return
+        if message == vuc.MODE_QUERY:
+            self.watchers.add(conn)
+            self.tell_mode(conn)
+            return
         kind = message[1] if len(message) > 1 and message[0] == 0x42 else None
         if kind == 0x00:
             self.log("plugin ready")
             self.ready = True
-            self.send(bytes((0x42, 0x0E, 0)))
+            self.send(bytes((0x02, 0x0E, 0)))
             self.vehicle.resend()
         elif kind == 0x0F:
             self.log(f"catalogue {message[2]} acknowledged")
         elif kind == 0x0D:
             self.log("plugin shutdown")
-        elif kind in (0x01, 0x02) and len(message) >= 5 and len(message) == 5 + message[4]:
-            can_id, data = int.from_bytes(message[2:4], "big"), message[5:]
+        elif kind in (0x01, 0x02, 0x03, 0x04):
+            try:
+                can_id, data, refusal = vuc.gate(message, self.strict)
+            except vuc.Refused as why:
+                self.log(f"refused {message.hex()} {why}")
+                return
+            if refusal:
+                self.log(f"let through {message.hex()} (a real car refuses it) {refusal}")
             self.log(f"tx 0x{can_id:03x} {data.hex()}")
             self.vehicle.on_tx(can_id, data)
             if can_id == 0x364 and len(data) == 8:
@@ -384,7 +456,7 @@ class Bsi:
         while True:
             due = min([self.vehicle.next_due()] + [t[0] for t in self.timers[:1]]
                       + ([self.replay.due()] if self.replay else []))
-            for key, _ in self.selector.select(max(0, due - time.monotonic())):
+            for key, _ in self.selector.select(min(0.1, max(0, due - time.monotonic()))):   # 0.1: flush_defaults
                 key.data(key.fileobj)
             now = time.monotonic()
             while self.timers and self.timers[0][0] <= now:
@@ -395,6 +467,7 @@ class Bsi:
             self.flush_vehicle(time.monotonic())
             if self.replay:
                 self.flush_replay(time.monotonic())
+            self.flush_defaults(time.monotonic())
 
 
 def main():

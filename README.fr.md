@@ -225,6 +225,8 @@ Certaines sections des README des dossiers utilisent trois fonctions : `50_AA_Cl
 
 ## Développer un mod
 
+Ce qui passe entre votre mod et la voiture est décidé par le microcontrôleur véhicule : [docs/VUC.md](docs/VUC.md).
+
 [docs/MODDING.md](docs/MODDING.md) contient les recettes, et dit lesquelles ont été exécutées :
 
 - exécuter un script installeur dans une copie du système et voir ce qu'il a changé, sans voiture ;

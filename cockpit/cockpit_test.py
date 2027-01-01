@@ -26,6 +26,7 @@ import screens  # noqa: E402
 import nac_music  # noqa: E402
 import signals  # noqa: E402
 from bus import Bus  # noqa: E402
+import vuc  # noqa: E402  (../car, on the path since bus)
 
 APP = QApplication.instance() or QApplication([])
 
@@ -120,8 +121,8 @@ class Car(unittest.TestCase):
     def receive(self):
         try:
             while message := self.plugin.recv(512):
-                if message[:2] == b"\x42\x01":
-                    self.got[int.from_bytes(message[2:4], "big")] = message[5:]
+                if frame := vuc.received(message):
+                    self.got[frame[0]] = frame[1]
         except BlockingIOError:
             pass
         return self.got
@@ -129,7 +130,7 @@ class Car(unittest.TestCase):
     def button(self, byte, bit, down):
         data = bytearray(8)
         data[byte] = bit if down else 0
-        self.plugin.send(bytes((0x42, 0x02, 0x03, 0x64, 8)) + data)
+        self.plugin.send(bytes((0x42, 0x01, 0x03, 0x64, 8)) + data)
 
     def test_frames_reach_the_nac_and_its_buttons_move_the_car(self):
         self.assertTrue(wait_until(lambda: {0x0B6, 0x0F6, 0x128, 0x350, 0x2AD} <= self.receive().keys()))
@@ -141,6 +142,54 @@ class Car(unittest.TestCase):
         self.assertTrue(wait_until(lambda: self.bus.vehicle["temp_l"] == before + 1))
         self.assertTrue(wait_until(lambda: signals.get(self.receive()[0x350], 4, 4, 5) == before + 1))
         self.assertIn(("tx", 0x364, bytes((0x80,)) + bytes(7), "NAC"), self.seen)
+
+    def test_a_frame_the_vuc_refuses_is_noted_and_goes_no_further(self):
+        notes = []
+        self.bus.note.connect(notes.append)
+        self.plugin.send(bytes((0x42, 0x01, 0x02, 0x68, 8, 0x32, 0x10)) + bytes(6))
+        self.button(0, 0x80, True)
+        self.assertTrue(wait_until(lambda: any(i == 0x364 for _, i, _, _ in self.seen)))
+        self.assertTrue(any("(0x268) not updatable by SOC" in n for n in notes), notes)
+        self.assertFalse([s for s in self.seen if s[:2] == ("tx", 0x268)])
+
+    def test_vuc_permissive_and_back_to_strict_from_the_control_fifo(self):
+        def command(line, strict):
+            with open(self.dir / "control", "w") as f:
+                f.write(line + "\n")
+            self.assertTrue(wait_until(lambda: self.bus.vehicle["strict"] is strict))
+
+        def from_nac(can_id):
+            self.seen.clear()
+            self.plugin.send(bytes((0x42, 0x01)) + can_id.to_bytes(2, "big") + b"\x08" + bytes((0x32,)) * 8)
+            self.button(0, 0, False)                              # 0x364, which passes in both modes
+            self.assertTrue(wait_until(lambda: any(s[:2] == ("tx", 0x364) for s in self.seen)))
+            return any(s[:2] == ("tx", can_id) for s in self.seen)
+
+        notes, states = [], []
+        self.bus.note.connect(notes.append)
+        self.bus.state.connect(states.append)
+        self.assertIs(self.bus.vehicle["strict"], True)
+        self.assertTrue(wait_until(lambda: {0x260, 0x0B6} <= self.receive().keys()))
+        self.assertFalse(from_nac(0x7A0))
+        command("vuc=open", False)
+        self.assertIs(states[-1]["strict"], False)
+        for can_id in (0x268, 0x7A0):
+            self.assertTrue(from_nac(can_id))
+            self.bus.send_rx(can_id, bytes((can_id & 0xFF,)) * 8)
+            self.assertTrue(wait_until(lambda: self.receive().get(can_id) == bytes((can_id & 0xFF,)) * 8))
+        self.assertTrue(any(n.startswith("let through 4201026808") for n in notes), notes)
+        self.got.pop(0x260)
+        self.assertTrue(wait_until(lambda: 0x260 in self.receive()))        # unchanged, sent at each cycle
+
+        command("vuc=strict", True)
+        self.assertFalse(from_nac(0x268))
+        wait_until(lambda: False, 0.1)
+        self.receive()
+        self.got.clear()
+        self.bus.send_rx(0x7A0, bytes(8))
+        wait_until(lambda: False, 1.2)                            # two periods of 0x260
+        self.assertNotIn(0x7A0, self.receive())
+        self.assertNotIn(0x260, self.got)
 
     def test_car_commands_from_the_control_fifo_and_injections(self):
         self.assertTrue(wait_until(lambda: 0x350 in self.receive()))
@@ -154,6 +203,16 @@ class Car(unittest.TestCase):
         self.bus.hold(0x0B6, None)
         self.assertTrue(wait_until(lambda: signals.get(self.receive()[0x0B6], 3, 7, 16) == 1000))
 
+    def test_a_frame_goes_to_the_nac_when_it_changes(self):
+        self.assertTrue(wait_until(lambda: {0x0E6, 0x260} <= self.receive().keys()))
+        self.got.clear()
+        self.assertTrue(wait_until(lambda: 0x0E6 in self.receive()))
+        wait_until(lambda: False, 1.2)                            # two periods of 0x260
+        self.assertNotIn(0x260, self.receive())
+        self.bus.send_rx(0x260, bytes(8))                         # another device, then the car's own frame again
+        self.assertTrue(wait_until(lambda: self.receive().get(0x260) == bytes(8)))
+        self.assertTrue(wait_until(lambda: self.receive()[0x260] == bytes(self.bus.sim.vehicle.frames[0x260])))
+
     def test_silent_car_sends_nothing(self):
         self.assertTrue(wait_until(lambda: 0x0B6 in self.receive()))
         self.bus.set_silent(True)
@@ -163,6 +222,12 @@ class Car(unittest.TestCase):
         self.bus.set_vehicle(speed=130)
         wait_until(lambda: False, 0.8)
         self.assertEqual(self.receive(), {})
+        self.assertTrue(wait_until(lambda: 0x0B6 in self.receive()))      # after 5 s, the VuC's default value
+        self.assertEqual(self.got[0x0B6], bytes(8))
+        self.assertNotIn(0x036, self.got)
+        self.got.clear()
+        self.bus.set_silent(False)
+        self.assertTrue(wait_until(lambda: any(self.receive().get(0x0B6, b""))))
 
 
 FAKE_BENCH = '''
