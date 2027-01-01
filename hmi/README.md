@@ -85,7 +85,17 @@ Two things make it work with the Mesa of the emulated side, which is from 2021 (
 - that Mesa reads the end of the server's list of capabilities, the part it does not know, into 308 bytes of its stack: a server of today sends more, and the programs stopped with "stack smashing detected". `src/virglcaps.c`, preloaded into the server, cuts the list to the 692 bytes that Mesa knows;
 - it talks to the server on one socket without a lock: the programs with several windows, one drawing thread each, mixed their commands on it. `QSG_RENDER_LOOP=basic` gives each program a single drawing thread.
 
-Tried with virglrenderer 1.3 on one PC (Mesa 26, one graphics card). The whole system of [`../system`](../system/README.md) has a `--gpu` too, through a relay; what it gains there is only partly measured.
+Measured on 2027-01-01 on a desktop PC without other heavy work (Ryzen 7 5700X3D, GeForce RTX 3080 with NVIDIA's driver 620.70, Debian 13, virglrenderer 1.1), with the change between the two tabs of the driving page, touched six times:
+
+| Setting | The movement ends after | Pictures per second |
+|---|---|---|
+| without `--gpu`, pictures every 33 ms | 0.9 to 1.9 s (five of the six; the first one showed two pictures only) | 5 to 8 |
+| `--gpu`, pictures every 33 ms | 0.49 to 0.52 s | 22 to 24 |
+| `--gpu`, pictures every 16 ms (`FRAME_MS` in `src/screend.c`, as it is now) | 0.44 s | 39 to 41 |
+
+After an update of `src/screend.c`, `python3 src/sysroot.py tools` builds the compositor again.
+
+Tried with virglrenderer 1.1 and 1.3 on two PCs (Mesa 26 and NVIDIA's driver, one graphics card each). The whole system of [`../system`](../system/README.md) has a `--gpu` too, through a relay; what it gains there is only partly measured.
 
 ## Sound
 

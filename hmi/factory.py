@@ -121,7 +121,7 @@ def sandbox(run, car_pid, settings, binds=()):
 def virgl_caps():
     """The preload of the PC's graphics server (a library of the PC, not of the NAC), built when its source changed."""
     if not shutil.which("virgl_test_server"):
-        sys.exit("--gpu needs virgl_test_server, which comes with virglrenderer")
+        sys.exit("--gpu needs virgl_test_server, which comes with virglrenderer (Debian: package virgl-server)")
     lib, source = f"{BUILD}/libvirglcaps.so", f"{HERE}/src/virglcaps.c"
     if not os.path.exists(lib) or os.path.getmtime(lib) < os.path.getmtime(source):
         subprocess.run([f"{HERE}/../tools/zig", "cc", "-O2", "-shared", "-fPIC", "-o", lib, source, "-ldl"], check=True)
