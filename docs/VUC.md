@@ -57,7 +57,7 @@ Who opens what is found in the programs of the dump. "To Linux" and "to VuC" giv
 | `vuc_dab` | `Cinemo` (through `rtprouter`) | not known | digital radio |
 | `vuc_tra` | `sem_dm_server` | not known | VuC settings and trace configuration |
 | `vuc_spy` | `rtp_tracer` | not known | traces |
-| `vuc_canspy` | `sem_dm_server`, read only | to Linux | not known; the VuC accepts nothing written to it |
+| `vuc_canspy` | `sem_dm_server`, read only | to Linux | probably the VIN and two identifiers (deduced from sizes); the VuC accepts nothing written to it |
 | `vuc_lvds` | named in `lvds_ts.ko` | not known | diagnostic exchange with a remote screen (deduced) |
 | `vuc_pro`, `vuc_test`, `vuc_usbvbus` | no user identified | not known | production diagnostics; an echo test of the link (not a CAN test mode); resetting or switching off USB ports |
 
@@ -78,11 +78,12 @@ To watch or inject frames from your own program, use `RUN/can.sock`, not the dev
 The full rules are in [car/README.md](../car/README.md#what-the-nac-may-send) and [`car/vuc.py`](../car/vuc.py). In short:
 
 - **Sending**: 28 identifiers for single frames (8 data bytes at most) and 3 for long messages (`0x0A9`, `0x229`, `0x328`, 246 bytes at most). Anything else is dropped without an error: only the VuC's own log knows.
-- **Not every signal of a permitted frame**: the VuC copies only those the NAC may write. It leaves out 2 of the 4 signals of `0x165`, 1 of the 31 of `0x1A9` and 1 of the 5 of `0x224` (read in the firmware 44.07.33.32). The emulator does not do this: there the whole frame reaches the car.
+- **Signal by signal**: in a periodic frame, the VuC takes only the signals Linux may write. It leaves out 2 of the 4 signals of `0x165`, 1 of the 31 of `0x1A9` and 1 of the 5 of `0x224`. The emulator does not model this.
+- **The VuC's own frames**: it fills `0x3F1`, `0x4A4`, `0x524` (network supervision) and `0x5E4` (software version) itself; names as in PSA-RE.
 - **No raw frame**: Linux names an identifier, and the VuC sends only what its fixed table holds. You cannot send a diagnostic request to another computer of the car, and its diagnostic answers are not passed to Linux.
 - **The NAC is a diagnostic target**: it answers a tool (request `0x764`, answer `0x664`).
 - **Receiving is on change**: most frames reach Linux once when the NAC starts, then only when their data change. `SensorFramework` started again without the NAC does not get them again.
-- **Default values**: when the car stops sending a watched frame for 5.1 s, Linux gets a default value once (mostly zeros).
+- **Default values**: when the car stops sending a watched frame for 5.1 s (102 checks; the 50 ms between them is deduced), Linux gets a default value once (mostly zeros).
 
 For your mod:
 
