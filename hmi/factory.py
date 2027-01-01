@@ -3,7 +3,7 @@
 """The factory HMI programs of the NAC under qemu-arm (user mode), one screen, one virtual car.
 
 usage: factory.py [--run-dir DIR] [--page PAGE] [--stock] [--gpu] [--bind HOST:NAC]... [--preload [PROGRAM=]LIB]...
-                [--run CMD]... [--coding NAME=HEX]... [PROGRAM...]  (foreground; SIGTERM stops everything)
+                [--run CMD]... [--car CHOICE] [--coding NAME=HEX]... [PROGRAM...]  (foreground; SIGTERM stops everything)
 
 Runs: the factory SensorFramework with the virtual car (../car/virtual-sf.sh), the native Wayland
 compositor screend, a stand-in for the vehicle microcontroller (/dev/vuc_*) and each PROGRAM (names
@@ -22,6 +22,9 @@ or of all, --run starts an ARM command line in the NAC once its sandbox is up (l
 --coding gives one key of the car's coding another value for this run (names: the registry of the NAC,
 /usr/share/ovip/Si/*EmbRegistryIDs.csv of your dump): the options and applications a car does not have.
 RUN/coding.txt, one NAME=HEX per line, is kept between runs and read at each start.
+--car BRAND/MODEL/POWERTRAIN puts the NAC in another car (nac-emu cars lists them; default NAC_CAR): its coding and
+the simulated car follow (../car/models.py). Kept in RUN/car-choice.txt; --car dump forgets it. The values of
+RUN/coding.txt win over the car's.
 Feature 51 (applications menu, settings page), when build/nac exists, is the one installed there, where its daemon
 runs: what the page changes stays there. --stock shows the factory menu.
   ready                     written once the page's window is there and the programs have finished starting
@@ -37,6 +40,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 BUILD = f"{HERE}/build"
 BSI = f"{HERE}/../car/virtual-sf.sh"
 ERG = f"{HERE}/../cluster-media/erg"
+sys.path.insert(0, f"{HERE}/../car")
+import models  # noqa: E402
 
 SETTINGS = "/opt/nac-unchained/features/51-settings-app"
 MENU = "/mnt/mmc_ovip/media/datastore/ui/HMIApplications/Conn/Internet/qml/InternetHMILib/INTERNET_0006SkinLogic.qml"
@@ -338,7 +343,7 @@ class Factory:
                     self.pending += [(now + d, "sys", USER_ON) for d in (0.5, 5.0, 20.0)]
 
     # ------------------------------------------------------------------ run
-    def start(self, programs, page, settings, binds=(), preloads=(), commands=(), coding=(), gpu=None):
+    def start(self, programs, page, settings, binds=(), preloads=(), commands=(), coding=(), gpu=None, car=None):
         """gpu: whether the PC's graphics card draws; None: when it can"""
         run = self.run
         started = time.monotonic()
@@ -361,6 +366,17 @@ class Factory:
             kept.update(item.split("=", 1) for item in coding)
             with open(f"{run}/coding.txt", "w") as f:
                 f.writelines(f"{name}={value}\n" for name, value in kept.items() if value)
+        # another car: the preload reads the user's values and then the car's, and the simulated car reads NAC_CAR
+        choice = models.kept(run, car)
+        os.environ["NAC_CAR"] = choice
+        if choice:
+            user = ""
+            with contextlib.suppress(FileNotFoundError), open(f"{run}/coding.txt") as f:
+                user = f.read()
+            with open(f"{run}/coding.car.txt", "w") as f:
+                f.write(models.layered(user, choice))
+            binds = [*binds, (f"{run}/coding.car.txt", "/run/nac/coding.txt")]
+            print(f"car: {models.describe(choice)}", flush=True)
         self.vuclog = open(f"{run}/log/vuc.log", "w", buffering=1)
         for name in VUC:
             self.listen(f"{run}/vuc/{name}", socket.SOCK_SEQPACKET, name)
@@ -560,6 +576,8 @@ def main():
                    help="library (path in the NAC) put first in LD_PRELOAD of PROGRAM, or of every program (repeatable)")
     p.add_argument("--run", action="append", default=[], metavar="CMD",
                    help="ARM command line started in the NAC once its sandbox is up (repeatable)")
+    p.add_argument("--car", default=os.environ.get("NAC_CAR"), metavar="CHOICE",
+                   help="another car, BRAND/MODEL/POWERTRAIN (nac-emu cars); dump: the dump's again")
     p.add_argument("--coding", action="append", default=[], metavar="NAME=HEX",
                    help="one key of the car's coding with another value (repeatable; NAME= removes it)")
     p.add_argument("--gpu", action="store_true", default={"0": False, "1": True}.get(os.environ.get("NAC_GPU")),
@@ -578,6 +596,11 @@ def main():
         name, _, value = item.partition("=")
         if not name or not all(c in "0123456789abcdefABCDEF" for c in value) or len(value) % 2:
             p.error(f"--coding {item}: NAME=HEX")
+    if args.car is not None:
+        try:
+            models.parse(args.car)
+        except ValueError as e:
+            p.error(f"--car: {e}")
     preloads = [(name or None, lib) for name, _, lib in (x.rpartition("=") for x in args.preload)]
     for name, _ in preloads:
         if name and name not in PROGRAMS:
@@ -602,7 +625,7 @@ def main():
     fcntl.flock(lock, fcntl.LOCK_EX)
     try:
         factory.start(args.programs or DEFAULT, args.page, not args.stock and os.path.exists(f"{BUILD}/nac"),
-                    binds, preloads, args.run, args.coding, args.gpu)
+                    binds, preloads, args.run, args.coding, args.gpu, args.car)
     except KeyboardInterrupt:
         pass
     finally:

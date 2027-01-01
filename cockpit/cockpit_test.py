@@ -14,6 +14,8 @@ import threading
 import time
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
 
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
 HERE = Path(__file__).resolve().parent
@@ -23,6 +25,7 @@ from PySide6.QtGui import QImage  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
 import screens  # noqa: E402
+import car_chooser  # noqa: E402
 import nac_music  # noqa: E402
 import signals  # noqa: E402
 from bus import Bus  # noqa: E402
@@ -457,6 +460,34 @@ class Factory(unittest.TestCase):
             factory.stop()
             self.assertEqual(factory.state, "stopped")
             self.assertFalse(Path(f"/proc/{pid}").exists())
+            bus.close()
+
+
+class CarChoice(unittest.TestCase):
+    def test_the_lists_choose_the_car_and_restart_the_screens(self):
+        with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ):
+            d = Path(d)
+            bus = Bus(d / "car")
+            restarted = []
+            factory = SimpleNamespace(run=d / "run", bus=bus, stop=lambda: restarted.append("stop"),
+                                      start=lambda: restarted.append("start"))
+            chooser = car_chooser.CarChooser(factory)
+            self.assertFalse(chooser.model.isEnabled())            # a model is a brand's
+            chooser.brand.setCurrentIndex(chooser.brand.findData("peugeot"))
+            chooser.model.setCurrentIndex(chooser.model.findData("e-208"))
+            chooser.apply()
+            self.assertEqual((car_chooser.models.kept(factory.run), os.environ["NAC_CAR"]),
+                             ("peugeot/e-208", "peugeot/e-208"))
+            self.assertEqual(bus.sim.vehicle.value("0x3E0.BATTERY_STATUS"), 70)
+            self.assertTrue(wait_until(lambda: restarted == ["stop", "start"]), restarted)
+            again = car_chooser.CarChooser(factory)                # the next cockpit shows what is kept
+            again.show()
+            self.assertEqual(again.spec(), "peugeot/e-208/electric")
+            again.brand.setCurrentIndex(0)
+            again.powertrain.setCurrentIndex(0)
+            car_chooser.choose(factory, again.spec())
+            self.assertEqual((car_chooser.models.kept(factory.run), os.environ["NAC_CAR"]), ("", "dump"))
+            again.close()
             bus.close()
 
 

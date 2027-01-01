@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDoubleS
                                QPushButton, QScrollArea, QSlider, QSpinBox, QSplitter, QStyledItemDelegate,
                                QTabWidget, QTableView, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
+import car_chooser
 import screens
 import signals
 
@@ -687,6 +688,7 @@ class CodingPage(QWidget):
         super().__init__()
         self.factory, self.rows, self.loading = factory, [], False
         root = QVBoxLayout(self)
+        root.addWidget(car_chooser.CarChooser(factory))
         root.addWidget(note("Coding read from the dump (nothing is written to it). A value in the \"Override\" column, "
                             "in hexadecimal, replaces the car's; empty, the car takes its own back. The programs read the "
                             "coding when they start: applying restarts the factory screens; the whole system takes it "

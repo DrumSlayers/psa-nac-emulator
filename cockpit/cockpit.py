@@ -5,6 +5,7 @@
     ./cockpit.sh                 opens the window, starts the factory screens, plugs the virtual phone if it is there
     ./cockpit.sh --no-hmi        without starting the factory screens
     ./cockpit.sh --no-phone      without plugging the phone (the Android Auto tab does it)
+    ./cockpit.sh --car CHOICE    in another car, BRAND/MODEL/POWERTRAIN (../car/models.py; also on the Coding page)
     ./cockpit.sh --photo F.png   no window: plays a scenario and saves F.png and F-<panel>.png
 """
 import argparse
@@ -23,6 +24,7 @@ from PySide6.QtWidgets import (QApplication, QButtonGroup, QComboBox, QDockWidge
                                QProgressBar, QPushButton, QTabWidget, QVBoxLayout, QWidget)
 
 import screens
+import car_chooser
 import front_panel
 import panels
 import signals
@@ -445,7 +447,14 @@ def main():
     ap.add_argument("--no-hmi", action="store_true", help="do not start the factory screens")
     ap.add_argument("--no-phone", action="store_true", help="do not plug the virtual phone when opening")
     ap.add_argument("--run", default=HERE / "run", type=Path, help="run directory")
+    ap.add_argument("--car", default=os.environ.get("NAC_CAR"), metavar="CHOICE",
+                    help="another car, BRAND/MODEL/POWERTRAIN (nac-emu cars); dump: the dump's again")
     opts = ap.parse_args()
+    if opts.car is not None:
+        try:
+            car_chooser.models.parse(opts.car)
+        except ValueError as e:
+            ap.error(f"--car: {e}")
     if opts.photo:
         os.environ["QT_QPA_PLATFORM"] = "offscreen"
         if opts.run == HERE / "run":
@@ -458,6 +467,7 @@ def main():
         sys.exit(f"A cockpit already runs with the directory {opts.run}.")
     app = QApplication(sys.argv[:1])
     win = Cockpit(opts.run)
+    car_chooser.choose(win.factory, opts.car)
     signal.signal(signal.SIGINT, lambda *_: win.close() and app.quit())
     signal.signal(signal.SIGTERM, lambda *_: win.close() and app.quit())
     app.aboutToQuit.connect(win.close)

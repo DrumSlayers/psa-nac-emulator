@@ -266,6 +266,10 @@ class Bus(QObject):
         """Send everything again at the next heartbeat (a NAC arriving, end of a held injection)."""
         self.sim.vehicle.resend()
 
+    def choose_car(self, spec):
+        """Another car (../car/models.py): the signals that go with it."""
+        self.sim.vehicle.choose(spec)
+
     def _instruments(self, v):
         """Puts the state `v` of the Vehicle panel in the car's frames."""
         store = self.sim.vehicle

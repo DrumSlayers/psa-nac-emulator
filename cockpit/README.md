@@ -32,7 +32,7 @@ Six pages over the simulated car of [`../car`](../car/README.md), which sends ev
 | Settings | the settings the car keeps (`0x260`, `0x220`), the speed presets, the clock. What you change on the NAC's screen arrives here |
 | Alerts | alerts, the message on screen (`0x1A1`), tyres, service, the lights of the buttons |
 | All | every signal of every frame, with a filter; type a value in the table |
-| Coding | the coding of the car, read from your dump, and values of your own in its place |
+| Coding | which car (brand, model, powertrain: [../docs/CARS.md](../docs/CARS.md)), the coding of the car read from your dump, and values of your own in its place |
 
 A box or a number changed here leaves in the next frame. The pages show what the car holds, so a change made by the NAC shows too.
 

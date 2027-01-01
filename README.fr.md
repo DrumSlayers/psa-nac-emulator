@@ -210,6 +210,7 @@ Certaines sections des README des dossiers utilisent trois fonctions : `50_AA_Cl
 | `ROOTFS` | `car` | `data/rootfs` | l'arborescence système d'où SensorFramework est pris |
 | `CLIMD` | `car` | `nacu50-climd` de `$NAC_FEATURES/50_AA_Climate`, s'il y est | un démon ARM lancé à côté de SensorFramework |
 | `NAC_BSI` | `hmi`, `system` | `car/bsi.py` | une autre voiture simulée, mêmes options |
+| `NAC_CAR` | `hmi`, `system`, `cockpit`, `android-auto`, `car` | non définie : la voiture du dump | la valeur par défaut de `--car` : marque, modèle, motorisation ([docs/CARS.md](docs/CARS.md)) |
 | `NAC_P2` | `system` | `data/p2.img` | l'image de la partition de données |
 | `NAC_SNAPSHOT` | `system` | `on` | `off` conserve dans les images les écritures du système invité ([system/README.md](system/README.md)) |
 | `NAC_APPEND` | `system` | vide | ajouté à la ligne de commande du noyau de la machine virtuelle |

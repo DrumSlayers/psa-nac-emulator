@@ -34,7 +34,7 @@ jobs:
         env:
           QT_QPA_PLATFORM: offscreen
         run: |
-          (cd car && python3 -B vehicle_test.py && python3 -B vuc_test.py)
+          (cd car && python3 -B vehicle_test.py && python3 -B vuc_test.py && python3 -B models_test.py)
           cd cockpit
           /tmp/venv/bin/python -B cockpit_test.py
           /tmp/venv/bin/python -B cirocco_test.py

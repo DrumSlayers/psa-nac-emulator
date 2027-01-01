@@ -63,6 +63,10 @@ Your own car: record it ([docs/MODDING.md](../docs/MODDING.md), recipe 5), then
 
 `--anonymous` (before the file) replaces the VIN, mileage, service and trip data with invented values and parks the car: it is how `profile.txt` was made. `profile.local.txt` is read in place of `profile.txt`. Without `--anonymous` it holds your VIN and mileage: it is in `.gitignore`, keep it there.
 
+## Another car
+
+`NAC_CAR=electric ./virtual-sf.sh …` (words of [../docs/CARS.md](../docs/CARS.md), the default of `--car` elsewhere) changes the few signals that go with the choice (`models.py`): today the charge of a traction battery, `BATTERY_STATUS` of `0x3E0`. `reset` keeps the choice.
+
 ## Your own daemon next to SensorFramework
 
 `CLIMD=/path/to/arm-binary ./virtual-sf.sh SOCKET` starts it once SensorFramework transmits, on the same private D-Bus system bus:

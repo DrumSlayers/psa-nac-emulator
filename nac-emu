@@ -8,16 +8,18 @@ usage: nac-emu COMMAND [ARGS]
 
   setup DUMP | --mods [FEATURE..] | --check   build the emulator's data from your dump    (setup.sh)
   cockpit [--no-hmi] [--no-phone] [--run DIR]   the window: NAC screen, keys, cluster, CAN bus  (cockpit/)
-  hmi [--page P] [--stock] [--gpu] [--bind ..] [--preload ..] [--run CMD] [--coding ..] [--run-dir DIR] [PROGRAM..]
+  hmi [--page P] [--stock] [--gpu] [--bind ..] [--preload ..] [--run CMD] [--car C] [--coding ..] [--run-dir DIR]
+      [PROGRAM..]
                                   the factory screens alone, driven through sockets          (hmi/)
   hmi-ctl [-d RUN] shot F | tap X Y | key NAME [SECONDS] | car CMD | surfaces | wait-ready
                                   talk to the running factory screens
-  system [--headless] [--mods] [--gpu] [--net] [--light] [--coding FILE] [--run-dir DIR] [qemu args..]
+  system [--headless] [--mods] [--gpu] [--net] [--light] [--car C] [--coding FILE] [--run-dir DIR] [qemu args..]
                                   the whole firmware under qemu-system-arm, slow             (system/)
   system-ctl [-d RUN] sh CMD [TIMEOUT] | shot F | tap X Y | key NAME [SECONDS] | car CMD | qmp '{json}' | wait-ready
                                   talk to the running system
   android-auto [OPTIONS]          the NAC's Android Auto service against a phone; --help    (android-auto/)
   car SOCKET [--run-dir DIR] [--delay MS]   SensorFramework and the simulated car alone      (car/)
+  cars [BRAND|all]                brands, models and powertrains for --car (cockpit, hmi, system, android-auto)
   shell ROOTFS 'COMMAND'          a root shell command of the NAC inside ROOTFS, which it changes:
                                   give it a copy                                             (tools/nac-shell.sh)
   zig cc ...                      C compiler for the NAC (ARM, glibc 2.18)
@@ -38,6 +40,7 @@ case $command in
     system-ctl) exec /usr/bin/python3 "$E/system/guest.py" "$@" ;;
     android-auto) exec /usr/bin/python3 "$E/android-auto/bench.py" "$@" ;;
     car) exec "$E/car/virtual-sf.sh" "$@" ;;
+    cars) exec /usr/bin/python3 -B "$E/car/models.py" list "$@" ;;
     shell) exec "$E/tools/nac-shell.sh" "$@" ;;
     zig) exec "$E/tools/zig" "$@" ;;
     test) exec "$E/tools/test.sh" "$@" ;;

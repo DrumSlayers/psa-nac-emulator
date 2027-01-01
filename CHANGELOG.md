@@ -4,6 +4,7 @@ Versions follow [semantic versioning](https://semver.org); the number is in the 
 
 ## Unreleased
 
+- **Choose the car**: `--car BRAND/MODEL/POWERTRAIN` (`hmi`, `cockpit`, `system`, `android-auto`), the variable `NAC_CAR`, and three lists on the cockpit's Coding page give the NAC another brand (skin), model (drawings) and powertrain (energy pages of a hybrid or electric car). `nac-emu cars` lists them (docs/CARS.md).
 - **Not every frame the NAC sends reaches the simulated car any more.** The NAC's vehicle microcontroller (VuC), now simulated too, lets through 28 CAN identifiers and three long messages; the rest is logged as `refused` and has no effect (`car/vuc.py`, car/README.md). A program that sends another frame seemed to work here and did nothing in the car.
 - **The NAC gets most frames of the car only when they change**, as from the real microcontroller, with their real length and, for six of them, a time. A program that relied on the repeats worked here and not in the car.
 - **Default values for a frame the car has stopped sending**, after 5.1 s, as from the real microcontroller. `stop=ID` and `resume=ID` (or `all`), new commands of the simulated car, make a frame go missing.

@@ -56,6 +56,7 @@ python3 factory.py --bind out:/opt/mod --run "/opt/mod/my-daemon --verbose"   # 
 
 ```sh
 python3 factory.py --coding ERG_OVIP_SSW_TELECODING_FCT_ION=01   # one key of the car's coding with another value
+python3 factory.py --car ds/ds7                                  # another brand, model or powertrain (../docs/CARS.md)
 ```
 
 Give as many bytes as the key has. `--coding` is kept in `RUN/coding.txt` for the next runs; `--coding NAME=` removes one. The names are those of the registry in your dump (`data/rootfs/usr/share/ovip/Si/*EmbRegistryIDs.csv`).

@@ -1,7 +1,9 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # The virtual NAC: the head unit of the dump booted under qemu-system-arm, with a simulated car.
-# usage: virtual-nac.sh [--headless] [--mods] [--gpu] [--net] [--light] [--coding FILE] [--run-dir DIR] [qemu args...]
+# usage: virtual-nac.sh [--headless] [--mods] [--gpu] [--net] [--light] [--car CHOICE] [--coding FILE] [--run-dir DIR]
+#                       [qemu args...]
+#   --car CHOICE    another car, BRAND/MODEL/POWERTRAIN (nac-emu cars; default NAC_CAR), as for the factory screens
 #   --mods   a modified system: the tree of NAC_ROOTFS, else ../data/rootfs-mods (setup.sh --mods), with the
 #            NAC UNCHAINED services left running (but its touch relay: guest/units/nacu-touchd.service.d)
 #   --coding FILE   lines NAME=HEX: keys of the car's coding with other values for this run (../hmi/README.md)
@@ -19,19 +21,23 @@
 # The system stops when the virtual machine stops, and also when car.py (or gpu.py) ends: see DIR/car.err (gpu.err).
 here=$(cd "$(dirname "$0")" && pwd) || exit 1
 run=$here/run display="-display gtk,zoom-to-fit=on,show-menubar=off,window-close=on" masks= coding= gpu= net= light=
+choice=${NAC_CAR:-}
 while :; do
     case $1 in
         --headless) display="-display none"; shift ;;
         --mods) export NAC_ROOTFS=${NAC_ROOTFS:-$here/../data/rootfs-mods} masks="--exclude=./nac*"; shift ;;
+        --car) choice=$2; shift 2 ;;
         --coding) coding=$2; shift 2 ;;
         --gpu) gpu=1; shift ;;
         --net) net=1; shift ;;
         --light) light=1; shift ;;
         --run-dir) run=$2; shift 2 ;;
-        -h|--help) sed -n '3,18p' "$0"; exit 0 ;;
+        -h|--help) sed -n '3,20p' "$0"; exit 0 ;;
         *) break ;;
     esac
 done
+export NAC_CAR=$choice                          # read by the simulated car (../car/vehicle.py)
+[ -z "$choice" ] || python3 "$here/../car/models.py" coding "$choice" > /dev/null || exit 1      # before the build
 mkdir -p "$run/out" && run=$(cd "$run" && pwd) || exit 1
 # held by this script and what it starts: a second start in the same directory removed the guest copy and the
 # sockets of the running one under it
@@ -62,6 +68,8 @@ rm -f "$run/guest/units.tar" "$run/guest/coding.txt"
 tar -cf "$run/guest/units.tar" $masks -C "$here/guest/units" . || exit 1       # see guest/init.sh
 [ -z "$masks" ] || tar -rf "$run/guest/units.tar" -C "$here/guest/units" ./nacu-touchd.service.d || exit 1
 [ -z "$coding" ] || cp "$coding" "$run/guest/coding.txt" || exit 1              # read by guest/lib/libpclerg.so
+# the user's values, then the car's
+[ -z "$choice" ] || python3 "$here/../car/models.py" coding "$choice" "$coding" > "$run/guest/coding.txt" || exit 1
 if [ -n "$light" ]; then                    # $run/guest/light is read by guest/early-init-qemu.sh
     tar -rf "$run/guest/units.tar" -C "$here/guest/units-light" . && : > "$run/guest/light" || exit 1
     echo "virtual-nac: --light, NOT the whole factory system: the application installer, navigation, screen" \

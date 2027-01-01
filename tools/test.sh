@@ -11,7 +11,7 @@ failed=
 trap 'exit 130' INT         # after the test under way has stopped what it started
 
 cockpit() {
-    (cd "$E/car" && /usr/bin/python3 -B vehicle_test.py && /usr/bin/python3 -B vuc_test.py) || return 1
+    (cd "$E/car" && /usr/bin/python3 -B vehicle_test.py && /usr/bin/python3 -B vuc_test.py && /usr/bin/python3 -B models_test.py) || return 1
     cd "$E/cockpit" || return 1
     "$python" -B cockpit_test.py && "$python" -B cirocco_test.py && "$python" -B -m pytest -q -p no:cacheprovider keys_test.py
 }

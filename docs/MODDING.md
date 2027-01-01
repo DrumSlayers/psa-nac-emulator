@@ -103,7 +103,7 @@ One line per change: `HH:MM:SS<TAB>signal number<TAB>hex value`. The file must n
 
 ## 6. Another car: options, settings and coding
 
-What a NAC shows depends on the car it is in. Three levels can be changed without a car:
+What a NAC shows depends on the car it is in. Brand, model and powertrain are chosen by name: `./nac-emu hmi --car ds/ds7`, `--car 508-pse`, `--car electric`, or the lists at the top of the cockpit's Coding page ([CARS.md](CARS.md)). Below that, three levels can be changed without a car:
 
 - **What the car says on the CAN bus**: the options it has (frame `0x361`), the settings it keeps (`0x260`). Recipe 4, or the Options and Settings pages of the cockpit's BSI panel.
 - **The coding of the car** (which functions the factory enabled): `./nac-emu hmi --coding NAME=HEX`, or the Coding page of the BSI panel, gives a key another value for the factory screens. The names are those of the registry in your dump (`data/rootfs/usr/share/ovip/Si/*EmbRegistryIDs.csv`); start with the ones that hold `TELECODING_FCT`.

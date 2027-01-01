@@ -8,7 +8,9 @@ import dbus
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "sensors"))
+sys.path.insert(0, str(HERE.parent / "car"))
 import frame                                       # frames of the sensor pipe
+import models                                      # which car: --car
 
 DATA = HERE.parent / "data"
 # the system with nac_unchained when setup.sh --mods made it: its feature 02 is the transport to the phone
@@ -507,8 +509,9 @@ def configure(svc, a):
     c = "Configuration"
     d = f"/Data/mnt-wt/public/efs/androidauto/{a.cert}"          # [android_auto_N] of openssl.cnf
     svc.call(c, "setCertificateConfiguration", "(sss)", (f"{d}/rcc.crt", f"{d}/ccc.crt", f"{d}/cpk.crt"))
-    svc.call(c, "setVehicleConfiguration", "(ssssi)", ("Peugeot", "508", "2019", "BENCHNAC508000001", 0))
-    svc.call(c, "setHeadUnitConfiguration", "(sssss)", ("Continental", "NAC", "bench-pc-44.07.33.32", "44.07.33.32", "Peugeot"))
+    make, model = models.announced(a.car)
+    svc.call(c, "setVehicleConfiguration", "(ssssi)", (make, model, "2019", "BENCHNAC508000001", 0))
+    svc.call(c, "setHeadUnitConfiguration", "(sssss)", ("Continental", "NAC", "bench-pc-44.07.33.32", "44.07.33.32", make))
     svc.call(c, "setScreenConfiguration", "(iuu)", (res, width, height))     # also the touch screen size
     svc.call(c, "setMultipleVideoConfigurations", "qa(iuuiuuuu)", 1,
              [(res, wm, hm, a.fps, dpi, 0, dpi, 0)])
@@ -862,6 +865,8 @@ def library_logs(run):
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--list", default="06+02", choices=LISTS, help="factory preload list (default: as in the car)")
+    ap.add_argument("--car", default=os.environ.get("NAC_CAR", ""), metavar="CHOICE",
+                    help="the car told to the phone and simulated, BRAND/MODEL/POWERTRAIN (nac-emu cars)")
     ap.add_argument("--first", action="append", default=[], help="library put first in LD_PRELOAD (repeatable)")
     ap.add_argument("--climate", action="store_true", help="libnacu50clim.so after the factory list (the NAC's order), with a daemon")
     ap.add_argument("--climate-first", action="store_true", help="the same with libnacu50clim.so first")
@@ -885,6 +890,11 @@ def main():
     ap.add_argument("--consent", action="store_true", help="tap through the phone's first-connection screens")
     ap.add_argument("--no-phone", action="store_true", help="do not touch the phone")
     a = ap.parse_args()
+    try:
+        models.parse(a.car)
+    except ValueError as e:
+        ap.error(f"--car: {e}")
+    os.environ["NAC_CAR"] = a.car                   # read by the simulated car (../car/vehicle.py)
 
     missing = [lib for lib in [SERVICE] + LISTS[a.list] if not (ROOT / lib[1:]).exists()]
     if missing:

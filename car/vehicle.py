@@ -3,6 +3,7 @@
 
 The state starts from profile.txt (a Peugeot 508 II at standstill with the engine running, made anonymous), or
 from profile.local.txt when you made one from a recording of your own car (../tools/profile-from-recording.py).
+Another car chosen (NAC_CAR, models.py) changes the few signals that go with it.
 Signals are those of ../cockpit/can-table.txt, addressed by number ("s573") or by name ("DISTANCE_UNIT",
 "0x260.DISTANCE_UNIT" when several frames have that name).
 
@@ -15,9 +16,12 @@ table); that the car answers this way was not observed, it is INFERRED from that
   0x1A9 buttons         -> trip 1 and trip 2 back to zero (0x2A1, 0x261); a press on a function's button turns
                            its light on or off in 0x227 (parking aid, blind spot, lane, Stop & Start...)
 """
+import os
 import re
 import time
 from pathlib import Path
+
+import models
 
 HERE = Path(__file__).resolve().parent
 TABLE = HERE.parent / "cockpit/can-table.txt"
@@ -82,6 +86,7 @@ class Vehicle:
         self.profile = load_profile() if profile is None else profile
         self.wall = clock
         self.dropped = set()
+        self.choice = os.environ.get("NAC_CAR", "")
         self.reset()
 
     def reset(self):
@@ -93,7 +98,17 @@ class Vehicle:
         self.stopped = set()         # frames the car does not send for now
         self.seen = {}               # last content of each frame the NAC sent
         self.clock_offset = 0.0
+        self.choose(self.choice)
         self.tick_clock()
+
+    def choose(self, spec):
+        """The signals of the car `spec` (models.py) in place of the profile's, "" the profile's own."""
+        self.choice = spec
+        wanted = models.signals(spec)
+        for key in models.CAN_SIGNALS:
+            can_id, byte, bit, length, _ = self.find(key)
+            if can_id in self.frames and can_id in self.profile:
+                self.field(can_id, byte, bit, length, wanted.get(key, get(self.profile[can_id][1], byte, bit, length)))
 
     # ------------------------------------------------------------------ signals
     def find(self, key):

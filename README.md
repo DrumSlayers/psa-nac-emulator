@@ -210,6 +210,7 @@ Some sections of the folder READMEs use three features: `50_AA_Climate`, `51_Set
 | `ROOTFS` | `car` | `data/rootfs` | the system tree SensorFramework is taken from |
 | `CLIMD` | `car` | `nacu50-climd` of `$NAC_FEATURES/50_AA_Climate`, if there | an ARM daemon started next to SensorFramework |
 | `NAC_BSI` | `hmi`, `system` | `car/bsi.py` | another simulated car, same options |
+| `NAC_CAR` | `hmi`, `system`, `cockpit`, `android-auto`, `car` | unset: the car of the dump | the default of `--car`: brand, model, powertrain ([docs/CARS.md](docs/CARS.md)) |
 | `NAC_P2` | `system` | `data/p2.img` | the data partition image |
 | `NAC_SNAPSHOT` | `system` | `on` | `off` keeps the guest's writes in the images ([system/README.md](system/README.md)) |
 | `NAC_APPEND` | `system` | empty | added to the kernel command line of the virtual machine |
@@ -223,6 +224,10 @@ Some sections of the folder READMEs use three features: `50_AA_Climate`, `51_Set
 | `PCL_ERG_LOG` | `cluster-media/erg/pcl_erg.so` (`hmi`, `system`) | unset | set: each read of the coding is written to the program's error output |
 | `XDG_RUNTIME_DIR` | `hmi`, `hmi-ctl`, `cockpit` | unset: `/tmp` (`hmi`), `cockpit/run` (cockpit) | parent of the run directories `nac-emu-hmi` and `nac-emu-cockpit-*` |
 | `STEP` | `tools/nac-dump-usb.sh` | `10` | seconds between two looks at the dump's progress |
+
+## Another car
+
+The dump is of one car; the screens can be those of another brand, model or powertrain: `./nac-emu hmi --car ds/ds7`, `--car electric`, or the three lists on the cockpit's Coding page. `./nac-emu cars` lists them, and says what your dump has pictures for: [docs/CARS.md](docs/CARS.md).
 
 ## Develop a mod
 
