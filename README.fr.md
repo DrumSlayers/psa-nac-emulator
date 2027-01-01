@@ -182,6 +182,7 @@ Une ligne par cas : ce que vous voyez, quoi vérifier, quoi faire.
 | `virtual-sf: … did not start, see RUN/*.log` (un programme n'a pas démarré) | `sf.log`, `bsi.log` dans ce dossier d'exécution | le journal dit quel programme s'est arrêté |
 | `not in …: …conn_AndroidAutoProjection.out` ou `libnacu02wl.so` (android-auto ; fichier absent) | `ls data/rootfs-mods` | `./nac-emu setup --mods` ([docs/ANDROID-AUTO.md](docs/ANDROID-AUTO.md)) |
 | `--gpu needs virgl_test_server` (`--gpu` a besoin de ce programme) | `command -v virgl_test_server` | installez virglrenderer, ou lancez sans `--gpu` |
+| Les écrans d'usine sont lents | la ligne `drawing …` de `hmi`, ou du journal des écrans d'usine dans l'onglet Logs du cockpit | `in software` donne la raison ; avec `virgl_test_server` et une carte graphique ils sont plusieurs fois plus rapides ([hmi/README.md](hmi/README.md)) |
 | `virtual-nac: … is in use by another system` (utilisé par un autre système) | le pid qu'il donne, `pgrep -af virtual-nac` | arrêtez ce système, ou donnez à celui-ci un autre `--run-dir` |
 | `virtual-nac: car.py ended, see …/car.err` (la voiture simulée s'est arrêtée) | ce fichier | les dernières lignes disent pourquoi la voiture s'est arrêtée ; le système complet s'arrête avec elle |
 | `A cockpit already runs with the directory …` (un poste de conduite utilise déjà ce dossier) | un autre poste de conduite est ouvert | fermez-le, ou donnez à celui-ci `--run DIR` |
@@ -215,7 +216,7 @@ Certaines sections des README des dossiers utilisent trois fonctions : `50_AA_Cl
 | `NAC_SMP`, `NAC_MEM` | `system` | `8`, `2048` | processeurs et mémoire (MiB) de la machine virtuelle |
 | `NAC_NET_PORTS` | `system --net` | `5288` | ports TCP du PC qui mènent au NAC, sous la forme `PORT` ou `PC_PORT:NAC_PORT` |
 | `NAC_LOCK` | `system` | non définie | un fichier : un démarrage attend qu'aucun autre système lancé avec le même fichier ne tourne |
-| `NAC_GPU` | `hmi`, `cockpit` | non définie | `1` : les écrans d'usine dessinent avec la carte graphique du PC, comme `hmi --gpu` |
+| `NAC_GPU` | `hmi`, `cockpit` | non définie | non définie : les écrans d'usine dessinent avec la carte graphique du PC quand elle est utilisable, sinon en logiciel ; `0` : toujours en logiciel ; `1` : comme `hmi --gpu`, une erreur quand `virgl_test_server` manque |
 | `NACU_REF`, `NACU_FEATURES`, `NACU_BASE`, `NACU_THEN` | `setup --mods` | version 1.6 ; `01 02 03 05 06 07 10` ; aucune ; aucune | version et fonctions de nac_unchained, réponse à la question de la fonction 06 sur le combiné de la voiture, commande lancée après ses installeurs ([docs/ANDROID-AUTO.md](docs/ANDROID-AUTO.md)) |
 | `ANDROID_HOME` | `android-auto`, `cockpit` | `~/Android/Sdk` | où `adb` est cherché (`platform-tools/`) quand il n'est pas dans le `PATH` |
 | `BENCH_SERIAL` | `android-auto`, `cockpit` | `emulator-5580` | le téléphone auquel `adb` parle |

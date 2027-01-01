@@ -27,9 +27,11 @@ runs: what the page changes stays there. --stock shows the factory menu.
   ready                     written once the page's window is there and the programs have finished starting
                             (seconds since start; log/ready.log tells how that was decided)
 At the stop, the screen, the sockets and ready are removed; log/, car/*.log and coding.txt stay.
+The programs draw with the PC's graphics card when it can be used (graphics_card() below), else in software.
 Environment: NAC_BSI, a script that replaces ../car/bsi.py (same options); it runs with a private /tmp.
+NAC_GPU=0: always in software; NAC_GPU=1, as --gpu: with virgl_test_server, without asking it what it draws with.
 """
-import argparse, contextlib, fcntl, json, os, resource, selectors, shutil, signal, socket, subprocess, sys, time
+import argparse, contextlib, fcntl, json, os, resource, selectors, shutil, signal, socket, struct, subprocess, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 BUILD = f"{HERE}/build"
@@ -118,10 +120,53 @@ def sandbox(run, car_pid, settings, binds=()):
     return cmd
 
 
+def graphics_card(path):
+    """(whether the PC can draw for the programs, a line that says with what or why not). The server opens its socket
+    even where OpenGL does not work, and Mesa also offers OpenGL without a card, in software. So a server is started
+    for a moment on the socket `path` and asked for its capabilities, which hold the name of what it draws with."""
+    create_renderer, get_caps2 = 8, 9           # requests of the server's protocol (vtest): length, number, data
+    name_at, name_size = 696, 64                # `renderer` in struct virgl_caps_v2, which only ever grew at its end
+    if not shutil.which("virgl_test_server"):
+        return False, "virgl_test_server (virglrenderer) is not installed"
+    server = subprocess.Popen(["setpriv", "--pdeathsig", "KILL", "--", "virgl_test_server", "--use-egl-surfaceless",
+                               "--socket-path", path], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                              stderr=subprocess.DEVNULL, start_new_session=True)
+    reply = b""
+    try:
+        end = time.monotonic() + 5
+        while not os.path.exists(path) and server.poll() is None and time.monotonic() < end:
+            time.sleep(0.01)
+        with socket.socket(socket.AF_UNIX) as s:
+            s.settimeout(5)
+            s.connect(path)
+            s.sendall(struct.pack("<2I", 4, create_renderer) + b"nac\0" + struct.pack("<2I", 0, get_caps2))
+            while len(reply) < 8 + name_at + name_size:         # 8: length and number of the answer
+                chunk = s.recv(65536)
+                if not chunk:
+                    break
+                reply += chunk
+    except OSError:
+        pass                        # no OpenGL: the server hangs up (or has ended, or does not answer)
+    finally:
+        with contextlib.suppress(ProcessLookupError):
+            os.killpg(server.pid, signal.SIGKILL)
+        server.wait()
+        with contextlib.suppress(FileNotFoundError):
+            os.unlink(path)
+    if not reply:
+        return False, "virgl_test_server finds no usable OpenGL on this PC"
+    name = reply[8 + name_at:8 + name_at + name_size].partition(b"\0")[0].decode(errors="replace")
+    if not name:
+        return False, "virgl_test_server does not tell what it draws with"
+    if any(word in name.lower() for word in ("llvmpipe", "softpipe", "swrast", "swiftshader", "software")):
+        return False, f"the OpenGL of this PC has no graphics card ({name})"
+    return True, name
+
+
 def virgl_caps():
     """The preload of the PC's graphics server (a library of the PC, not of the NAC), built when its source changed."""
     if not shutil.which("virgl_test_server"):
-        sys.exit("--gpu needs virgl_test_server, which comes with virglrenderer")
+        sys.exit("--gpu needs virgl_test_server, which comes with virglrenderer (Debian: package virgl-server)")
     lib, source = f"{BUILD}/libvirglcaps.so", f"{HERE}/src/virglcaps.c"
     if not os.path.exists(lib) or os.path.getmtime(lib) < os.path.getmtime(source):
         subprocess.run([f"{HERE}/../tools/zig", "cc", "-O2", "-shared", "-fPIC", "-o", lib, source, "-ldl"], check=True)
@@ -256,7 +301,8 @@ class Factory:
                     self.pending += [(now + d, "sys", USER_ON) for d in (0.5, 5.0, 20.0)]
 
     # ------------------------------------------------------------------ run
-    def start(self, programs, page, settings, binds=(), preloads=(), commands=(), coding=(), gpu=False):
+    def start(self, programs, page, settings, binds=(), preloads=(), commands=(), coding=(), gpu=None):
+        """gpu: whether the PC's graphics card draws; None: when it can"""
         run = self.run
         started = time.monotonic()
         # first: a script waiting for RUN/ready must not see the one of a previous run
@@ -296,6 +342,9 @@ class Factory:
         info, info_w = os.pipe()
         if settings:
             self.spawn("settingsd", [f"{HERE}/../tools/nac-shell.sh", f"{BUILD}/nac", f"exec {SETTINGS}/nacu51-settingsd"])
+        if gpu is None:
+            gpu, what = graphics_card(f"{run}/virgl.sock")
+            print(f"drawing {'with the graphics card' if gpu else 'in software'}: {what}", flush=True)
         if gpu:
             # the programs' Mesa sends its drawing commands to this server of the PC, which draws with the graphics
             # card (virgl); the path of the socket is fixed in that Mesa, and src/virglcaps.c says why the preload
@@ -476,8 +525,9 @@ def main():
                    help="ARM command line started in the NAC once its sandbox is up (repeatable)")
     p.add_argument("--coding", action="append", default=[], metavar="NAME=HEX",
                    help="one key of the car's coding with another value (repeatable; NAME= removes it)")
-    p.add_argument("--gpu", action="store_true", default=os.environ.get("NAC_GPU") == "1",
-                   help="draw with the PC's graphics card (needs virgl_test_server, of virglrenderer); also NAC_GPU=1")
+    p.add_argument("--gpu", action="store_true", default={"0": False, "1": True}.get(os.environ.get("NAC_GPU")),
+                   help="insist on drawing with virgl_test_server (of virglrenderer); also NAC_GPU=1. By default it is "
+                        "used when it has a graphics card; NAC_GPU=0: never")
     p.add_argument("programs", nargs="*", metavar="PROGRAM", help=f"among {', '.join(PROGRAMS)}")
     args = p.parse_args()
     for name in args.programs:

@@ -288,7 +288,8 @@ class NacFactory(QObject):
         self.ctl = Lines(self.run / "screen/ctl", self)
         self.keysock = Lines(self.run / "keys.sock", self)
         self.state, self.message, self.started, self.seq, self.mapped = "stopped", "stopped", 0.0, None, None
-        self.timer = QTimer(self, interval=33, timeout=self.poll)
+        # as often as the compositor draws (FRAME_MS in ../hmi/src/screend.c); a picture is copied only when it is new
+        self.timer = QTimer(self, interval=16, timeout=self.poll)
 
     def _set(self, state, message):
         if (state, message) != (self.state, self.message):

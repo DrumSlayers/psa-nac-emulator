@@ -27,6 +27,8 @@ If one fails, fix it before `setup`: install a newer kernel or bubblewrap, a bub
 # cockpit, hmi, car, tests
 sudo pacman -S --needed qemu-user-static bubblewrap gcc make e2fsprogs libarchive rsync git wayland dbus \
     python-dbus python-gobject python-pillow python-pytest pyside6 uv ffmpeg clang lld
+# optional: the factory screens draw with the graphics card of the PC
+sudo pacman -S --needed virglrenderer
 # system/ (the whole firmware)
 sudo pacman -S --needed qemu-system-arm qemu-ui-gtk qemu-hw-display-virtio-gpu qemu-hw-display-virtio-gpu-pci dtc kmod
 # android-auto/: the Android SDK tools and an Android emulator, see ANDROID-AUTO.md
@@ -36,7 +38,7 @@ Versions used: QEMU 11.1 and 11.2, uv 0.13, Python 3.14, PySide6 from the distri
 
 ## Other distributions (not tested)
 
-What `setup.sh` looks for, by command: `uv git rsync bsdtar bwrap gcc make debugfs dbus-daemon dbus-send setpriv nsenter unshare qemu-arm-static`, the header `wayland-server.h`, and the Python modules `dbus` and `PySide6` for `/usr/bin/python3`. For `system/`: `qemu-system-arm dtc mke2fs depmod`. For `android-auto/`: `clang ld.lld ffmpeg adb`. For `./nac-emu test`: `pytest`, and `ffmpeg` with libx264. For `hmi-ctl` and `examples/menu-app`: Pillow. For `hmi --gpu`: `virgl_test_server` (package `virglrenderer` on Arch). For `examples/qt-app`: `curl`, and the OpenGL ES headers of the PC (`/usr/include/GLES2`, `GLES3`, `KHR`: package `libglvnd` on Arch). For the music panel of the cockpit and `tools/signal-recorder.py`: PyGObject (`gi`).
+What `setup.sh` looks for, by command: `uv git rsync bsdtar bwrap gcc make debugfs dbus-daemon dbus-send setpriv nsenter unshare qemu-arm-static`, the header `wayland-server.h`, and the Python modules `dbus` and `PySide6` for `/usr/bin/python3`. For `system/`: `qemu-system-arm dtc mke2fs depmod`. For `android-auto/`: `clang ld.lld ffmpeg adb`. For `./nac-emu test`: `pytest`, and `ffmpeg` with libx264. For `hmi-ctl` and `examples/menu-app`: Pillow. Optional, for faster factory screens on a PC with a graphics card: `virgl_test_server` (package `virglrenderer` on Arch, `virgl-server` on Debian). For `examples/qt-app`: `curl`, and the OpenGL ES headers of the PC (`/usr/include/GLES2`, `GLES3`, `KHR`: package `libglvnd` on Arch). For the music panel of the cockpit and `tools/signal-recorder.py`: PyGObject (`gi`).
 
 `qemu-arm-static` must be at `/usr/bin/qemu-arm-static` (the factory screens bind it into their sandbox).
 

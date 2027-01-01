@@ -30,6 +30,7 @@
 
 #define W 1920
 #define H 720
+#define FRAME_MS 16 /* time between two pictures: the 60 Hz that bind_output() announces to the programs */
 
 struct header {
     char magic[4]; /* "NACF" */
@@ -155,7 +156,8 @@ static void composite(void)
     __atomic_store_n(&frame->seq, (frame->seq | 1) + 1, __ATOMIC_SEQ_CST);
 }
 
-/* at most 30 pictures and frame callbacks per second; idle when nothing changes */
+/* At most one picture and one frame callback per FRAME_MS; idle when nothing changes. A program draws its next
+ * picture only after the callback, so a slower tick also slows down its animations. */
 static int on_tick(void *data)
 {
     struct surface *s;
@@ -174,7 +176,7 @@ static int on_tick(void *data)
     }
     ticking = sent;
     if (sent)
-        wl_event_source_timer_update(tick, 33);
+        wl_event_source_timer_update(tick, FRAME_MS);
     return 0;
 }
 

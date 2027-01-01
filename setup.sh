@@ -33,7 +33,7 @@ tools() {
     done
     for c in dbus PySide6; do /usr/bin/python3 -c "import $c" 2> /dev/null || missing+=("python:$c"); done
     [ -e /usr/include/wayland-server.h ] || missing+=(wayland-server.h)
-    for c in qemu-system-arm dtc mke2fs depmod clang ld.lld ffmpeg adb; do
+    for c in qemu-system-arm dtc mke2fs depmod clang ld.lld ffmpeg adb virgl_test_server; do
         command -v "$c" > /dev/null || later+=("$c")
     done
     /usr/bin/python3 -c "import gi" 2> /dev/null || later+=(python:gi)
