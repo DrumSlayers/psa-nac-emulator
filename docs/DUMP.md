@@ -16,7 +16,7 @@ The emulator runs the software of **your own** head unit. `setup.sh` reads it fr
 | `mtd0.part0000` | NAND partition `mtd0` (persistence) | the coding of your car, the full system |
 | `mmcblk1p3.part0000`, … | eMMC partition 3 (writable data) | the full system only |
 
-The other files of a dump (`mmcblk1boot0`, `mmcblk1boot1`, `mtd1`, `mtd2`, the first 16 MiB of the eMMC, `report.txt`, `log.txt`) are not read by the emulator. Keep them: together they are a backup of your unit.
+The other files of a dump of a NAC with a NAND (`mmcblk1boot0`, `mmcblk1boot1`, `mtd1`, `mtd2`, the first 16 MiB of the eMMC, `report.txt`, `log.txt`) are not read by the emulator. Keep them: together they are a backup of your unit.
 
 The table above describes a NAC with a NAND. Newer units (seen on a Corsa F) have no NAND: everything is on the eMMC, in eight partitions. The dump script tells the two apart by itself (is there an `mtd0`?) and copies:
 
@@ -34,7 +34,7 @@ A piece is the raw content of the device, cut every 256 MiB: `cat mmcblk1p2.part
 You need a **root shell over SSH** on your NAC. Getting one is outside this project; [open-my-nac](https://github.com/ludwig-v/open-my-nac) is one way. Then, in the car:
 
 1. A FAT32 USB stick of 16 GB or more, alone, in a **data** USB port of the car. The NAC and your PC on the same network (the hotspot of a phone, for instance). With a phone's hotspot, NAC_IP is listed among the devices connected to it. You can also reuse the hotspot of the `open-my-nac` ESP32 if you still have it and connect both your PC and NAC to it.
-2. The NAC must stay on during the dump (Ignition on) and the dump takes some time. The dump can take up to an hour and a half without the maps (7.1 GB, took 1 h 22 min). Be aware that the NAC can turn itself off on low 12 V battery voltage if the engine is off. Also be aware that an EV engine also can turn itself off automatically. You need to stay in the car for that time.
+2. The NAC must stay on during the dump (Ignition on) and the dump takes some time. The dump can take up to an hour and a half without the maps (7.1 GB, took 1 h 22 min). Be aware that the NAC can turn itself off on low 12 V battery voltage if the engine is off. Also be aware that an EV engine also can turn itself off automatically. You need to stay in the car for that time. **With a combustion engine, keep it running, and never in a closed garage** (exhaust gas kills); do not look after the dump while you drive.
 3. From the PC:
 
    ```sh
@@ -54,7 +54,7 @@ What the script does: the storage of the NAC is only read. The stick, which the 
 | `FAILED read-back differs` | run the same command once more, only the bad pieces are copied again. |
 | `FAILED incomplete, missing: X` | X could not be copied, the rest is good. |
 | `FAILED stick too small` | take a bigger stick. |
-| `FAILED unknown storage` | the script does not know the partitions of this NAC, nothing was copied. Compare `ssh root@NAC_IP cat /proc/partitions /proc/mtd` with the table above. |
+| `FAILED unknown storage` | the script does not know the partitions of this NAC, no partition was copied. Compare `report.txt` on the stick (`/proc/partitions` and `/proc/mtd` of your NAC) with the table above. |
 | `the dump stopped without a result` | stick removed or NAC restarted: put the stick back, run it again, finished pieces are kept. |
 | `DONE N files copied and read back…` | the stick can be removed. |
 

@@ -102,6 +102,7 @@ image() {    # device, optional limit in MiB
 }
 
 missing=
+[ -s report.txt ] || { cat /proc/version /proc/partitions /proc/mtd; mount; df -k; ps; } > report.txt 2>&1
 # The maps are on p4 when there is a NAND, but on p8 when there is none: p4 then holds settings.
 if [ -e /sys/class/mtd/mtd0 ]; then
     say "storage: NAND and eMMC"
@@ -116,7 +117,6 @@ for d in $LIST; do b=$(bytes $d); needed=$((needed + ${b:-0} / MIB)); done    # 
 free=$(df -k "$M" | tail -1 | awk '{print int($(NF-2)/1024)}'); have=$(du -sk . | awk '{print int($1/1024)}')
 [ $((free + have)) -ge $needed ] || finish "FAILED stick too small: $needed MiB needed, $((free + have)) available"
 
-[ -s report.txt ] || { cat /proc/version /proc/partitions /proc/mtd; mount; df -k; ps; } > report.txt 2>&1
 archive
 image mmcblk1 16
 for d in $LIST; do image $d; done
