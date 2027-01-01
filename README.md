@@ -149,7 +149,7 @@ Run for 0.1.4 (2026-12-27): `./nac-emu test`, `setup` and `setup --mods` from a 
    | `not a NAC dump, FILE is missing in …` | the path is not the dump folder, or a file was renamed: give the folder that holds `MD5SUMS` and `system.tar` |
    | `the dump does not match its MD5SUMS` | the lines above it name the files: copy them again from the stick; if you renamed a file, put its name back (or correct its line in `MD5SUMS`) |
    | `mmcblk1p3 is not in the dump` | not an error: everything works but `system` |
-| `a NAC without NAND: …` | not an error: `system` does not support these units yet |
+   | `a NAC without NAND: …` | not an error: `system` does not support these units yet |
 
 4. **Run**:
 
