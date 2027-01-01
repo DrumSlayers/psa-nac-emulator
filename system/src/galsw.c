@@ -9,7 +9,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/mman.h>
+#include <sys/stat.h>
 #include <sys/syscall.h>
+#include <sys/sysmacros.h>
 #include <unistd.h>
 
 enum { OK = 0, ERR_ARG = -1 };
@@ -70,9 +73,25 @@ static void mark_dirty(int y0, int y1)
         dirty_hi = first + (y1 - y0);
 }
 
-/* The fbdev emulation of QEMU's virtio-gpu only ever sends the first screen of the framebuffer to
- * the display (whatever the panning) and does not notice later writes through the mapping. So a page
- * flip copies what was drawn in the new page to the first one with write(), which it does see. */
+/* The compositor draws its two pages in turn, layer by layer, and shows a page when it is complete. The fbdev
+ * emulation of QEMU's virtio-gpu only ever sends the first screen of the framebuffer to the display, whatever the
+ * panning. Drawn in the framebuffer itself, every other picture was therefore on display while it was being made: a
+ * layer on top, as the keyboard, went away and came back. So the plugin gets memory of its own in place of the
+ * framebuffer, and flip() copies complete pictures only. */
+void *mmap(void *address, size_t size, int prot, int flags, int fd, off_t offset)
+{
+    enum { FB_MAJOR = 29 };                     /* /dev/fb* */
+    struct stat st;
+    if (fd >= 0 && !fstat(fd, &st) && S_ISCHR(st.st_mode) && major(st.st_rdev) == FB_MAJOR) {
+        flags = MAP_PRIVATE | MAP_ANONYMOUS;
+        fd = -1;
+        offset = 0;
+    }
+    return (void *)syscall(SYS_mmap2, address, size, prot, flags, fd, offset >> 12);
+}
+
+/* A page flip copies what was drawn in the new page to the first screen of the framebuffer, with write(): the
+ * emulation does not notice every write through a mapping. */
 static int flip(int fd, const struct fb_var_screeninfo *var)
 {
     uint8_t *base = screen_base(NULL);
