@@ -35,6 +35,7 @@ At the stop, `factory.py` removes the screen, the sockets and `ready`; `log/`, `
 | `config`, cogwheels (touch 1810,140) | settings, profiles; audio settings | `SettingsApp`, `AudioApp` |
 | left icon (touch 106,142) | notifications | `UIFwkMasterProcess` |
 | `nav` | "loading" frame only | missing, see Navigation |
+| `media` held 5 s, `car` held 10 s | engineering menu | `SEMApplication`, `sem_dm_server` |
 
 The left icon only reacts on its drawing: the compositor ignores a touch on a transparent pixel.
 

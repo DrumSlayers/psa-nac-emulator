@@ -61,10 +61,14 @@ PROGRAMS = {
     "audio": [f"{APP}/Audio/AudioApp", *WAYLAND],
     "phone": [f"{APP}/Conn/PhoneApplication", *WAYLAND],
     "system": [f"{APP}/SSWHmi/HMISystemApplication", *WAYLAND],
+    # engineering menu, opened by a very long press of a key: the application asks the daemon whether the menu is
+    # enabled before it shows anything. In the car systemd starts the application on a file the daemon creates
+    "semd": ["/usr/bin/sem_dm_server"],
+    "sem": ["/usr/share/ovip/SEMApplication/SEMApplication", *WAYLAND],
 }
-WAVE1 = {"apps", "settings", "system", "phone"}
+WAVE1 = {"apps", "settings", "system", "phone", "sem"}
 # started one by one once the first page is on screen, to show that page sooner
-LATER = ["drive", "radio", "audiomanager", "audio", "phone", "settings"]
+LATER = ["drive", "radio", "audiomanager", "audio", "phone", "settings", "semd", "sem"]
 QUIET, SETTLE = 3, 120      # seconds: see start(), where "ready" is written
 DEFAULT = ["nsm", "core", "zones", "master", "hmi", "climate", "apps", *LATER]
 
