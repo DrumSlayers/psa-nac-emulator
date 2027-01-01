@@ -4,7 +4,7 @@
 usage: guest.py [-d RUNDIR] sh 'command' [timeout] | shot FILE.png | tap X Y | key NAME [SECONDS] | car COMMAND |
                 qmp '{json}' | wait-ready
 key: a front panel key (climate nav car media apps config phone volume+ volume-), held SECONDS (0.2; 0.8 or more
-is a long press).
+is a long press, 5 a very long one, 10 a very very long one).
 car: one command of the simulated car (../car/README.md)."""
 import json, os, socket, sys, time, uuid
 
@@ -83,6 +83,19 @@ class QMP:
         self.cmd("input-send-event", events=[btn(False)])
 
 
+
+def wait_reading(s, seconds):
+    """Waits, and reads the frames that car.py publishes: it hangs up on a client that does not, and its key with it."""
+    end = time.monotonic() + seconds
+    while (left := end - time.monotonic()) > 0:
+        s.settimeout(left)
+        try:
+            if not s.recv(65536):
+                sys.exit("car.py closed the connection")
+        except TimeoutError:
+            return
+
+
 if __name__ == "__main__":
     a = sys.argv[1:]
     run = f"{HERE}/run"
@@ -102,9 +115,9 @@ if __name__ == "__main__":
         with socket.socket(socket.AF_UNIX) as s:
             s.connect(f"{run}/can.sock")
             s.sendall(f"key {a[1]} down\n".encode())
-            time.sleep(float(a[2]) if len(a) > 2 else 0.2)
+            wait_reading(s, float(a[2]) if len(a) > 2 else 0.2)
             s.sendall(f"key {a[1]} up\n".encode())
-            time.sleep(0.3)             # car.py reads the line before the socket closes
+            wait_reading(s, 0.3)        # car.py reads the line before the socket closes
     elif a[0] == "car" and len(a) > 1:
         fd = os.open(f"{run}/control", os.O_WRONLY | os.O_NONBLOCK)
         os.write(fd, (" ".join(a[1:]) + "\n").encode())

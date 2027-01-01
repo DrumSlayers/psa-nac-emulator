@@ -67,7 +67,7 @@ if [ -n "$light" ]; then                    # $run/guest/light is read by guest/
     echo "virtual-nac: --light, NOT the whole factory system: the application installer, navigation, screen" \
          "mirroring and the log files of /tmp/dltoffline are off"
 fi
-rm -f "$run"/{sh.sock,vuc-link.sock,gpu-link.sock,qmp.sock,qmp-ready.sock,vnc.sock,bsi.sock,can.sock,control,ready.ppm}
+rm -f "$run"/{sh.sock,vuc-link.sock,gpu-link.sock,qmp.sock,qmp-ready.sock,vnc.sock,bsi.sock,can.sock,control,ready.ppm,out/services.log}
 python3 "$here/car.py" "$run" > "$run/car.err" 2>&1 &
 car=$!
 [ -z "$net" ] || : > "$run/guest/net"      # read by vm.sh, and in the NAC by early-init-qemu.sh

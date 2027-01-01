@@ -60,12 +60,22 @@ mount --bind /qemu/lib/libvlowstub.so /usr/lib/libssw_vlow_plugin.so.1.0.0
 mount --bind /qemu/recovery.sh /usr/bin/recovery
 mount --bind /qemu/exceptionh.sh /usr/bin/exceptionh.sh
 
+# engineering menu: its application waits for unfocussed.target, that is for some fifty units of which several never get
+# ready here and have 900 s to do so (slow.conf). A drop-in cannot take an After= away: a copy of the unit without it
+sem=/etc/systemd/system/ovip-sys-spy-semapplication.service
+if [ -e $sem ]; then
+    sed '/^After=unfocussed.target/d' $sem > /run/semapplication.service
+    mount --bind /run/semapplication.service $sem
+fi
+
 # keep the whole journal (bench only). The applications log to DLT:
 # guest.py sh 'dlt-receive -a localhost'
 mount --bind /qemu/journald.conf /etc/systemd/journald.conf
 
 # root shell for the bench on the virtio console
 setsid sh -c 'while :; do sh </dev/hvc0 >/dev/hvc0 2>&1; sleep 1; done' &
+# what systemd is starting and waiting for, in RUN/out/services.log
+setsid sh /qemu/services-log.sh > /dev/null 2>&1 &
 
 /usr/bin/dbus-daemon --system --address=unix:path=/run/dbus/system_bus_socket --systemd-activation --fork
 # as the stock early-init: dbus.service only waits for this file. Without it the unit stays "activating", every

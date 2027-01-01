@@ -103,6 +103,24 @@ def test_long_press(key_id, expected, monkeypatch):
     assert hold(key_id, monkeypatch).hmi() == expected
 
 
+@pytest.mark.parametrize("key_id, very_very_long, during, end", [
+    ("media", 60, ["05010300", "0501030d", "05010307"], "05010309"),
+    ("media", 0.03, ["05010300", "0501030d", "05010307", "05010308"], "05010309"),
+    ("seek_next", 0.03, ["05010a00", "05010a02"], "05010a0b"),         # has no longer variant
+])
+def test_very_long_codes_leave_during_the_press(key_id, very_very_long, during, end, monkeypatch):
+    for name, seconds in (("LONG_S", 0.01), ("VERY_LONG_S", 0.02), ("VERY_VERY_LONG_S", very_very_long)):
+        monkeypatch.setattr(keys, name, seconds)
+    bus = FakeBus()
+    keys.press(bus, key_id)
+    limit = time.monotonic() + 0.2
+    while time.monotonic() < limit:
+        app.processEvents()
+    assert bus.hmi() == during
+    keys.release(bus, key_id)
+    assert bus.hmi() == [*during, end]
+
+
 def test_second_press_and_stray_release_send_nothing():
     bus = FakeBus()
     keys.release(bus, "nav")

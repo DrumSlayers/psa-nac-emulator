@@ -3,7 +3,6 @@
 """Bench client of the factory screens: nac.py [-d RUN] shot FILE | tap X Y | key NAME | car CMD... |
 surfaces | wait-ready"""
 import os, socket, sys, time
-from PIL import Image
 
 args = sys.argv[1:]
 RUN = f"{os.environ.get('XDG_RUNTIME_DIR', '/tmp')}/nac-emu-hmi"
@@ -28,6 +27,7 @@ def send(sock, line, reply=False):
 
 
 def shot(path):
+    from PIL import Image
     with open(f"{RUN}/screen/frame", "rb") as f:
         while True:
             f.seek(0)
@@ -50,9 +50,11 @@ elif cmd == "tap":
     time.sleep(0.15)
     send("screen/ctl", "up")
 elif cmd == "key":
-    send("keys.sock", f"key {rest[0]} down")
-    time.sleep(float(rest[1]) if rest[1:] else 0.15)
-    send("keys.sock", f"key {rest[0]} up")
+    with socket.socket(socket.AF_UNIX) as s:        # one connection: a very long press ends with its client
+        s.connect(f"{RUN}/keys.sock")
+        s.sendall(f"key {rest[0]} down\n".encode())
+        time.sleep(float(rest[1]) if rest[1:] else 0.15)
+        s.sendall(f"key {rest[0]} up\n".encode())
 elif cmd == "car":
     send("keys.sock", "car " + " ".join(rest))
 elif cmd == "surfaces":

@@ -969,6 +969,7 @@ class LogsPanel(QWidget):
                                 ("Car of the factory screens", logs / "car.log"),
                                 ("Whole system: serial console", run / "serial.log"),
                                 ("Whole system: startup", run / "nac.log"),
+                                ("Whole system: services", run / "out/services.log"),
                                 ("Whole system: car.py", run / "car.log"),
                                 ("Whole system: errors of car.py", run / "car.err"))), 2)
         root.addWidget(QLabel("Guest console (command run as root in the whole system)", objectName="note"))

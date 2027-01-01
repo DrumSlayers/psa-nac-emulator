@@ -16,11 +16,13 @@ a frame on the car's bus, sent once (command can= of bsi.py; the body computer k
 change the car's state through RUNDIR/control). In permissive mode (command vuc=open) all of it is there.
 
 Front panel (the server says "caps rx key" to each new client):
-  key NAME down|up   NAME: climate nav car media apps config phone (hold 0.8 s or more = long press),
+  key NAME down|up   NAME: climate nav car media apps config phone (held 0.8 s or more = long press,
+                     5 s = very long, 10 s = very very long, both sent while still held),
                      volume+ volume- (one knob step on "down")
   vuckey HEX         these bytes as one read() of /dev/vuc_key
   vuckey2 HEX        the same on /dev/vuc_key2 (volume, mute, standby)
 """
+import contextlib
 import os
 import selectors
 import signal
@@ -40,7 +42,10 @@ CAN, SYS, KEY, KEY2 = 0, 1, 2, 3
 # /dev/vuc_key{,2} message (CommandReader of libHMIMasterLib and AudioSystemAdapter):
 # 5, 1 key | 2 knob, key number, press type or signed steps
 KEYS = {name: number for number, name in enumerate("climate nav car media apps config phone".split())}
-PRESS, SHORT, LONG, RELEASE = 0, 5, 6, 9
+PRESS, SHORT, LONG, VERY_LONG, VERY_VERY_LONG, RELEASE = 0, 5, 6, 7, 8, 9
+# (seconds held, press type) sent during the press. ASSUMED: the real thresholds are in the VuC's firmware
+VERY_LONG_TYPES = (5, VERY_LONG), (10, VERY_VERY_LONG)
+GONE = object()          # owner of a key that is down, once its client has left
 USER_ON = bytes([0xC1, 0x02, 0x02])      # RTP lifecycle frame: type 2, mode 2 (libNodeStateMachine)
 
 
@@ -85,13 +90,29 @@ def injected(line):
         return None
 
 
-def key_messages(words, held):
-    """(device, message) list for a client's 'key NAME down|up' or 'vuckey[2] HEX' line; held: name -> press time."""
+def cancel(number, pending):
+    """Takes what a key still had to send out of pending; returns how many messages."""
+    waiting = [p for p in pending if p[1] == KEY and p[2][2] == number]
+    for item in waiting:
+        pending.remove(item)
+    return len(waiting)
+
+
+def key_messages(words, held, pending, client=None):
+    """(device, message) list for a client's 'key NAME down|up' or 'vuckey[2] HEX' line; held: name -> (press time,
+    client). What leaves later, if the key stays down, goes to pending: (time, device, message)."""
     if len(words) == 2 and words[0] in (b"vuckey", b"vuckey2"):
         try:
-            return [(KEY if words[0] == b"vuckey" else KEY2, bytes.fromhex(words[1].decode()))]
+            message = bytes.fromhex(words[1].decode())
         except ValueError:
             return []
+        if words[0] == b"vuckey2":
+            return [(KEY2, message)]
+        if len(message) > 3 and message[:2] == b"\x05\x01" and message[3] in (SHORT, LONG, RELEASE):
+            cancel(message[2], pending)                 # released, in raw bytes
+            for name in [n for n in held if KEYS[n] == message[2]]:
+                del held[name]
+        return [(KEY, message)]
     if len(words) != 3 or words[0] != b"key":
         return []
     name, down = words[1].decode(errors="replace"), words[2] == b"down"
@@ -99,13 +120,34 @@ def key_messages(words, held):
         return [(KEY2, bytes([5, 2, 0, 1 if name == "volume+" else 0xFF]))] if down else []
     if name not in KEYS:
         return []
+    now = time.monotonic()
+    waiting = cancel(KEYS[name], pending)
     if down:
-        held[name] = time.monotonic()
+        held[name] = now, client
+        pending += [(now + s, KEY, bytes([5, 1, KEYS[name], t])) for s, t in VERY_LONG_TYPES]
         return [(KEY, bytes([5, 1, KEYS[name], PRESS]))]
     if name not in held:
         return []
-    press = LONG if time.monotonic() - held.pop(name) >= 0.8 else SHORT
-    return [(KEY, bytes([5, 1, KEYS[name], press])), (KEY, bytes([5, 1, KEYS[name], RELEASE]))]
+    since, owner = held.pop(name)
+    press = LONG if now - since >= 0.8 else SHORT
+    release = (KEY, bytes([5, 1, KEYS[name], RELEASE]))
+    if waiting < len(VERY_LONG_TYPES) and owner is not GONE:        # a very long press type has left already
+        return [release]
+    return [(KEY, bytes([5, 1, KEYS[name], press])), release]
+
+
+def let_go(client, held, pending):
+    """A client that leaves with a key down: no very long press leaves without it (Ctrl-C during "key car 12" opened
+    the engineering menu), and one that has begun ends. Before that the key waits for its "up", which may come from
+    another connection."""
+    out = []
+    for name in [name for name, (_, owner) in held.items() if owner is client]:
+        if cancel(KEYS[name], pending) == len(VERY_LONG_TYPES):
+            held[name] = held[name][0], GONE
+        else:
+            del held[name]
+            out.append((KEY, bytes([5, 1, KEYS[name], RELEASE])))
+    return out
 
 
 def main(run):
@@ -125,7 +167,7 @@ def main(run):
         server.listen()
         sel.register(server, selectors.EVENT_READ, "accept")
         clients = {}                     # socket -> partial line
-        held = {}                        # front panel key -> time it went down
+        held = {}                        # front panel key -> (time it went down, client)
         can, buf, seen = None, b"", set()
         strict = True                    # the mode of the virtual car, which holds it: see vuc.MODE_QUERY
         pending = []                     # (time, device, data) to send to the guest
@@ -136,10 +178,16 @@ def main(run):
         def send(dev, data):
             link.sendall(struct.pack("<BBH", dev, 0, len(data)) + data)
 
+        def press(dev, message):
+            print(f"{time.strftime('%T')} {NAMES[dev]} tx {message.hex()}", file=log)
+            send(dev, message)
+
         def drop(client):
             sel.unregister(client)
             del clients[client]
             client.close()
+            for dev, message in let_go(client, held, pending):
+                press(dev, message)
 
         def publish(line):
             for client in list(clients) if line else ():
@@ -152,13 +200,14 @@ def main(run):
             now = time.monotonic()
             for item in [p for p in pending if p[0] <= now]:
                 pending.remove(item)
-                send(item[1], item[2])
+                (press if item[1] == KEY else send)(item[1], item[2])
             for key, _ in sel.select(max(0, min(p[0] for p in pending) - now) if pending else None):
                 if key.data == "accept":
                     client = server.accept()[0]
                     sel.register(client, selectors.EVENT_READ, "client")
                     clients[client] = b""
-                    client.send(b"caps rx key\n", socket.MSG_NOSIGNAL)
+                    with contextlib.suppress(OSError):          # it has sent its line and left: the line is read below
+                        client.send(b"caps rx key\n", socket.MSG_NOSIGNAL)
                     continue
                 if key.data == "client":
                     client = key.fileobj
@@ -182,9 +231,8 @@ def main(run):
                                     os.close(fd)
                             except OSError as e:
                                 print(f"{time.strftime('%T')} {command!r} lost: {e}", file=log)
-                        for dev, message in key_messages(line.split(), held):
-                            send(dev, message)
-                            print(f"{time.strftime('%T')} {NAMES[dev]} tx {message.hex()}", file=log)
+                        for dev, message in key_messages(line.split(), held, pending, client):
+                            press(dev, message)
                     continue
                 if key.data == "can":
                     data = can.recv(4096)
