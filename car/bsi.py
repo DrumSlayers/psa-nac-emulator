@@ -393,8 +393,9 @@ class Bsi:
         for can_id, data in self.replay.frames(now):
             if can_id not in self.vehicle.stopped:
                 self.transmit(can_id, data, now)
-        for can_id in self.vuc.heard.keys() - self.replay.values.keys() - self.vehicle.stopped:
-            self.vuc.present(can_id, now)       # not in the recording, which does not say that the car did not send it
+        # a recording holds the changes, not each frame the car sent: it never says that a frame had stopped
+        for can_id in self.vuc.heard.keys() - self.vehicle.stopped:
+            self.vuc.present(can_id, now)
         if self.replay.finished and not ended:
             self.log("replay finished, last values held")
 

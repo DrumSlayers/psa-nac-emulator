@@ -15,6 +15,7 @@ import unittest
 
 import vuc
 from bsi import Bsi, Car
+from replay import Replay
 from vehicle import Vehicle
 
 
@@ -296,6 +297,28 @@ class BodyComputer(unittest.TestCase):
         self.assertTrue(self.lines[-1].startswith("refused "))
         self.bsi.command("vuc=on")
         self.assertEqual((self.lines[-1], self.bsi.strict), ("bad command vuc=on", True))
+
+    def test_a_frame_that_comes_during_a_replay_keeps_its_value(self):
+        self.bsi.ready = True
+        with tempfile.NamedTemporaryFile("w", suffix=".tsv") as trip:
+            trip.write("10:00:00.000\t368\t1000\n10:00:04.000\t573\t1\n10:00:06.000\t368\t2000\n")      # 573: in 0x260
+            trip.flush()
+            self.bsi.replay = Replay(trip.name)
+        self.bsi.replay.start(1000)
+        got = []
+        for i in range(400):                                    # 20 s
+            self.got.clear()
+            self.bsi.flush_replay(1000 + i / 20)
+            self.bsi.flush_defaults(1000 + i / 20)
+            got += [vuc.received(m)[1] for m in self.got if vuc.received(m)[0] == 0x260]
+        self.assertEqual(len(got), 1)
+        self.assertTrue(any(got[0]))
+        self.bsi.vehicle.stop(0x260)                            # asked for: that one does stop
+        self.got.clear()
+        for i in range(400, 520):
+            self.bsi.flush_replay(1000 + i / 20)
+            self.bsi.flush_defaults(1000 + i / 20)
+        self.assertEqual([vuc.received(m) for m in self.got if vuc.received(m)[0] == 0x260], [(0x260, bytes(8))])
 
     def test_a_short_frame_before_a_whole_one(self):
         self.bsi.receive(Plugin(message(1, 0x21B, b"\x01")))
