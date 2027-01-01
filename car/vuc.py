@@ -13,7 +13,8 @@ NAC is told nothing. The rules, in the order the VuC applies them:
 Read in the VuC's firmware 44.07.33.32; the refusal of 0x268 was seen on a NAC of 42.01.72.32, whose VuC has the same
 rules and the same identifiers but 0x0DB, which it refuses. The CAN plugin of the NAC chooses 01 or 02 with a table of
 its own, which has the same identifiers in each version.
-Not modelled: the VuC also ignores frames while the system is switching off.
+Not modelled: the VuC also ignores frames while the system is switching off; and in a frame it accepts, it copies only
+the signals the NAC may write, leaving out 2 of the 4 of 0x165, 1 of the 31 of 0x1A9 and 1 of the 5 of 0x224.
 
 To the NAC. The VuC does not pass on each frame of the bus either (read in the firmware 44.07.33.32; the frames sent
 without change were also seen on a NAC of 42.01.72.32):

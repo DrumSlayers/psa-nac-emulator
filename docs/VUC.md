@@ -78,9 +78,10 @@ To watch or inject frames from your own program, use `RUN/can.sock`, not the dev
 The full rules are in [car/README.md](../car/README.md#what-the-nac-may-send) and [`car/vuc.py`](../car/vuc.py). In short:
 
 - **Sending**: 28 identifiers for single frames (8 data bytes at most) and 3 for long messages (`0x0A9`, `0x229`, `0x328`, 246 bytes at most). Anything else is dropped without an error: only the VuC's own log knows.
+- **Not every signal of a permitted frame**: the VuC copies only those the NAC may write. It leaves out 2 of the 4 signals of `0x165`, 1 of the 31 of `0x1A9` and 1 of the 5 of `0x224` (read in the firmware 44.07.33.32). The emulator does not do this: there the whole frame reaches the car.
 - **No raw frame**: Linux names an identifier, and the VuC sends only what its fixed table holds. You cannot send a diagnostic request to another computer of the car, and its diagnostic answers are not passed to Linux.
 - **The NAC is a diagnostic target**: it answers a tool (request `0x764`, answer `0x664`).
-- **Receiving is on change**: most frames reach Linux once when the NAC starts, then only when their data change.
+- **Receiving is on change**: most frames reach Linux once when the NAC starts, then only when their data change. `SensorFramework` started again without the NAC does not get them again.
 - **Default values**: when the car stops sending a watched frame for 5.1 s, Linux gets a default value once (mostly zeros).
 
 For your mod:

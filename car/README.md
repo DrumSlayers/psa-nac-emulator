@@ -139,7 +139,7 @@ Try it with `stop=ID`, or "Cut the heartbeat" in the cockpit.
 
 Read in the VuC's firmware 44.07.33.32, not compared with a real NAC. The frames sent only on change were also seen on a NAC of 42.01.72.32. Not modelled: see the top of `vuc.py`.
 
-**When the plugin restarts alone**, without the NAC, the places differ. Here and in the cockpit, its new connection is taken for a start of the NAC: it gets every frame again. In the whole system ([`../system`](../system/README.md)) the connection to the car stays, and it gets only the frames that change, and the few that are always sent. The real VuC is expected to do the latter; not verified.
+**When the plugin restarts alone**, without the NAC, the places differ. Here and in the cockpit, its new connection is taken for a start of the NAC: it gets every frame again. In the whole system ([`../system`](../system/README.md)) the connection to the car stays, and it gets only the frames that change, and the few that are always sent. The latter is what the real VuC does (read in its firmware).
 
 What the VuC is, its devices and what this means for a mod: [docs/VUC.md](../docs/VUC.md).
 
