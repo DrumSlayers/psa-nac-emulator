@@ -19,7 +19,7 @@ Closing the window, Ctrl-C or SIGTERM stops everything the cockpit started.
 
 - **Instrument cluster** ("CIROCCO cluster", detachable): drawn by this project, fed by the frames of the bus.
 - **NAC screen**, 1920x720, with the controls of the dashboard around it: hazard lights, knob, piano keys, touch keys, steering wheel keys. A greyed key says why in its tooltip.
-- **Panels**: Bus (frames, signals, recording, manual sending), Vehicle, BSI (the car's computers, below), Android Auto (plug and unplug the virtual phone), Logs (and the console of the whole system).
+- **Panels**: Bus (frames, signals, recording, manual sending, and "VuC filter": Strict, as the real NAC behaves, or [Permissive](../car/README.md#permissive-mode)), Vehicle, BSI (the car's computers, below), Android Auto (plug and unplug the virtual phone), Logs (and the console of the whole system).
 
 ## The BSI panel: the car as the NAC sees it
 

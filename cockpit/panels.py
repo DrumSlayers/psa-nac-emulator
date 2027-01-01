@@ -191,6 +191,19 @@ class BusPanel(QWidget):
         self.bus, self.records = bus, Path(records)
         self.model, self.paused, self.record, self.replaying = Frames(table), False, None, deque()
         root = QVBoxLayout(self)
+        self.vuc = QComboBox()
+        self.vuc.addItem("Strict", "strict")
+        self.vuc.addItem("Permissive", "open")
+        tip = ("The VuC is the NAC's microcontroller, between the NAC and the car.\n"
+               "Strict: how the real NAC behaves. Frames it refuses do not reach the car,\n"
+               "and most frames of the car reach the NAC only when they change.\n"
+               "Permissive, to try a mod: every frame passes, both ways. What a real car\n"
+               "would refuse from the NAC is logged as \"let through\".")
+        label = QLabel("VuC filter")
+        for widget in (label, self.vuc):
+            widget.setToolTip(tip)
+        self.vuc.activated.connect(lambda i: bus.car_command("vuc=" + self.vuc.itemData(i)))
+        root.addLayout(row(label, self.vuc, stretch=True))
         search = QLineEdit(placeholderText="Filter: identifier, frame or signal name, source")
         self.pause = QPushButton("Pause", checkable=True)
         self.pause.toggled.connect(self.set_paused)
@@ -240,8 +253,13 @@ class BusPanel(QWidget):
                            "Signal names and scales: DEDUCED from PSA-RE.")
         root.addWidget(self.status)
         bus.frame.connect(self.on_frame)
+        bus.state.connect(self.load)
+        self.load(bus.vehicle)
         self.timer = QTimer(self, interval=200, timeout=self.refresh)
         self.timer.start()
+
+    def load(self, v):
+        self.vuc.setCurrentIndex(0 if v["strict"] else 1)
 
     def on_frame(self, way, can_id, data):
         now = time.monotonic()

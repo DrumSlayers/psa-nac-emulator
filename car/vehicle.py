@@ -90,6 +90,7 @@ class Vehicle:
         self.period = {can_id: period for can_id, (period, _) in kept.items()}
         self.due_at = dict.fromkeys(self.frames, 0.0)
         self.sent = {}
+        self.stopped = set()         # frames the car does not send for now
         self.seen = {}               # last content of each frame the NAC sent
         self.clock_offset = 0.0
         self.tick_clock()
@@ -187,13 +188,24 @@ class Vehicle:
                 self.field(0x276, *field, value)
 
     def next_due(self):
-        return min(self.due_at.values(), default=float("inf"))
+        return min((at for can_id, at in self.due_at.items() if can_id not in self.stopped), default=float("inf"))
+
+    def stop(self, *can_ids):
+        """These frames are not sent any more, as when their device has failed; their state goes on."""
+        self.stopped.update(can_ids)
+
+    def resume(self, *can_ids):
+        for can_id in self.stopped.intersection(can_ids):
+            self.stopped.discard(can_id)
+            self.due_at[can_id] = 0.0
 
     def due(self, now):
         """The frames to send now, as (frame, bytes)."""
         self.tick_clock()
         out = []
         for can_id, at in self.due_at.items():
+            if can_id in self.stopped:
+                continue
             if at <= now and now - self.sent.get(can_id, 0.0) >= GAP * 0.9:
                 self.sent[can_id] = now
                 self.due_at[can_id] = now + self.period[can_id]
