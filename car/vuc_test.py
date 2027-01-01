@@ -350,7 +350,14 @@ class WholeSystem(unittest.TestCase):
         self.addCleanup(car.terminate)
         client = socket.socket(socket.AF_UNIX)
         self.addCleanup(client.close)
-        client.connect(f"{self.run_dir}/can.sock")
+        end = time.monotonic() + 10
+        while True:                                     # car.py makes can.sock after its link
+            try:
+                client.connect(f"{self.run_dir}/can.sock")
+                break
+            except (FileNotFoundError, ConnectionRefusedError):
+                self.assertLess(time.monotonic(), end)
+                time.sleep(0.01)
         client.settimeout(0.05)
         self.client, self.text, self.lines = client, b"", []
 
