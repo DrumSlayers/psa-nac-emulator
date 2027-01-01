@@ -35,7 +35,8 @@
   - in: `vuckey HEX` / `vuckey2 HEX`: these bytes as one `read()` of `/dev/vuc_key` / `/dev/vuc_key2`.
   - Front panel keys open their pages (climate, car, apps, config, media, phone, seen on 2026-12-24, `README.md`);
     volume keys not verified.
-- Logs: `RUN/bsi.log` (frames), `RUN/car.log` (microcontroller channels), `RUN/serial.log` (console).
+- Logs: `RUN/bsi.log` (frames), `RUN/car.log` (microcontroller channels), `RUN/serial.log` (console),
+  `RUN/out/services.log` (units that systemd is starting, for how long, which ones wait for others, which failed).
 
 ## Android Auto
 The stock receiver starts in the guest, but no phone can be connected (no USB passthrough, no TCP transport). Android Auto sessions are run on the bench (`../android-auto`), which shares the simulated car with the cockpit.

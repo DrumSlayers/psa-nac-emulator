@@ -61,6 +61,8 @@ mount --bind /qemu/journald.conf /etc/systemd/journald.conf
 
 # root shell for the bench on the virtio console
 setsid sh -c 'while :; do sh </dev/hvc0 >/dev/hvc0 2>&1; sleep 1; done' &
+# what systemd is starting and waiting for, in RUN/out/services.log
+setsid sh /qemu/services-log.sh > /dev/null 2>&1 &
 
 /usr/bin/dbus-daemon --system --address=unix:path=/run/dbus/system_bus_socket --systemd-activation --fork
 # as the stock early-init: dbus.service only waits for this file. Without it the unit stays "activating", every

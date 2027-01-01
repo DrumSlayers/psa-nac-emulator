@@ -144,6 +144,8 @@ the simulated car of [`../car`](../car/README.md):
   (`guest/early-init-qemu.sh`): that phase waits for units of which several never get ready here, and had not come
   after 6 minutes.
 - **Navigation** stays on "loading". The radio page opens, without any station.
+- **What holds the start up**: `RUNDIR/out/services.log` ("Whole system: services" in the cockpit's Logs tab) says
+  which units start, for how long already, and which ones wait for them (`guest/services-log.sh`).
 - After 17 minutes: twelve units failed, all of them for hardware that is not there (radio tuner, display
   manager, LVDS, speech data, MirrorLink, the VLow store).
 - **Crash lines** of the kernel log (`crash: pid=… signal=… PROGRAM` in `RUNDIR/serial.log`), over six starts
