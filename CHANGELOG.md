@@ -8,6 +8,7 @@ Versions follow [semantic versioning](https://semver.org); the number is in the 
 - **The NAC gets most frames of the car only when they change**, as from the real microcontroller, with their real length and, for six of them, a time. A program that relied on the repeats worked here and not in the car.
 - **Default values for a frame the car has stopped sending**, after 5.1 s, as from the real microcontroller. `stop=ID` and `resume=ID` (or `all`), new commands of the simulated car, make a frame go missing.
 - **`can=ID:HEX`**, a command of the simulated car: a frame another device sends. The `rx` lines of `can.sock` use it; a script given as `NAC_BSI` must have it for them to work.
+- **For those who have their own `NAC_BSI` or read `/dev/vuc_can`**: the messages to the NAC now begin with `02`, as from the real microcontroller, no longer with `42`. With an older `NAC_BSI`, `can.sock` has no `rx` line at all. In its `tx` lines a frame shorter than 8 bytes is filled with zeros up to 8, as on the bus.
 - **Permissive mode, to try a mod**: "VuC filter" in the cockpit's Bus panel, or the command `vuc=open`, lets every frame through both ways and logs what a real car would refuse. Strict, the rules above, is back at every start and with `vuc=strict`.
 
 ## 0.1.4 (2026-12-27)

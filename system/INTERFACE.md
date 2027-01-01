@@ -34,6 +34,8 @@
     After the command `vuc=open` (permissive mode, `../car/README.md`), and until `vuc=strict`, every frame of both
     sides is there. `car.py` learns the mode from the virtual car, also with a `NAC_BSI`: it writes `vuc?` on the car's
     socket, which answers `vuc=strict` or `vuc=open`, then writes the same at each change.
+    A `tx` frame has at least 8 bytes, zeros added as on the bus. The messages of a `NAC_BSI` to the head unit must begin
+    with `02` (`../car/README.md`): those of an older one, which begin with `42`, give no `rx` line.
   - in: `rx ID DATA` puts a frame on the car's bus, once (command `can=` of bsi.py, which a `NAC_BSI` must have too;
     bsi.py keeps sending its own state frames). The VuC passes it on to the head unit if it is one the NAC receives.
   - in: `key NAME down|up`, NAME = `climate nav car media apps config phone volume+ volume-`
