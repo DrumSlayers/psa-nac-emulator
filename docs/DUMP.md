@@ -33,8 +33,8 @@ A piece is the raw content of the device, cut every 256 MiB: `cat mmcblk1p2.part
 
 You need a **root shell over SSH** on your NAC. Getting one is outside this project; [open-my-nac](https://github.com/ludwig-v/open-my-nac) is one way. Then, in the car:
 
-1. A FAT32 USB stick of 16 GB or more, alone, in a **data** USB port of the car. The NAC and your PC on the same network (the hotspot of a phone, for instance). With a phone's hotspot, NAC_IP is listed among the devices connected to it.
-2. Ignition on or engine running for the whole dump: about an hour and a half (the one real dump, 7.1 GB, took 1 h 22 min; writing to the stick is what takes the time). The NAC must stay on all along: engine running, never in a closed garage, or while driving.
+1. A FAT32 USB stick of 16 GB or more, alone, in a **data** USB port of the car. The NAC and your PC on the same network (the hotspot of a phone, for instance). With a phone's hotspot, NAC_IP is listed among the devices connected to it. You can also reuse the hotspot of the `open-my-nac` ESP32 if you still have it and connect both your PC and NAC to it.
+2. The NAC must stay on during the dump (Ignition on) and the dump takes some time. The dump can take up to an hour and a half without the maps (7.1 GB, took 1 h 22 min). Be aware that the NAC can turn itself off on low 12 V battery voltage if the engine is off. Also be aware that an EV engine also can turn itself off automatically. You need to stay in the car for that time.
 3. From the PC:
 
    ```sh
