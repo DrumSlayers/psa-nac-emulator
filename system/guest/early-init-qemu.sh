@@ -47,6 +47,14 @@ mount --bind /qemu/lib/libvlowstub.so /usr/lib/libssw_vlow_plugin.so.1.0.0
 mount --bind /qemu/recovery.sh /usr/bin/recovery
 mount --bind /qemu/exceptionh.sh /usr/bin/exceptionh.sh
 
+# engineering menu: its application waits for unfocussed.target, that is for some fifty units of which several never get
+# ready here and have 900 s to do so (slow.conf). A drop-in cannot take an After= away: a copy of the unit without it
+sem=/etc/systemd/system/ovip-sys-spy-semapplication.service
+if [ -e $sem ]; then
+    sed '/^After=unfocussed.target/d' $sem > /run/semapplication.service
+    mount --bind /run/semapplication.service $sem
+fi
+
 # keep the whole journal (bench only). The applications log to DLT:
 # guest.py sh 'dlt-receive -a localhost'
 mount --bind /qemu/journald.conf /etc/systemd/journald.conf

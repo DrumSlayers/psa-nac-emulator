@@ -140,6 +140,9 @@ the simulated car of [`../car`](../car/README.md):
   (here i-Cockpit Amplify). With `--coding` and four more keys set, their four buttons are there too
   ([docs/MODDING.md](../docs/MODDING.md), recipe 6). The pages of i-Cockpit Amplify and of the trip computer did
   not open; why was not looked for.
+- **Engineering menu**: its application starts with its daemon, not in the last phase of the start as in the car
+  (`guest/early-init-qemu.sh`): that phase waits for units of which several never get ready here, and had not come
+  after 6 minutes.
 - **Navigation** stays on "loading". The radio page opens, without any station.
 - After 17 minutes: twelve units failed, all of them for hardware that is not there (radio tuner, display
   manager, LVDS, speech data, MirrorLink, the VLow store).
@@ -156,7 +159,7 @@ the simulated car of [`../car`](../car/README.md):
   (`guest/slow.conf`) where the car gives the display manager 40 s and `GenKit` 120 s.
 - **Not there**: sound, radio reception, Bluetooth, Wi-Fi, USB, GPS, cameras, parking aid, a phone. A program
   that calls one of the services switched off for it over D-Bus (Bluetooth, USB, the audio manager, connman,
-  wpa_supplicant, the node health monitor, the SEM daemon) gets its error only after 25 s: the bus waits that
+  wpa_supplicant, the node health monitor) gets its error only after 25 s: the bus waits that
   long for the service to start. Making them fail at once changed nothing to the time of a page (tried in one
   start, the same keys before, during and after).
 - **Cost**: `SensorFramework` takes half an emulated processor or more (55 to 78 % in three starts on
