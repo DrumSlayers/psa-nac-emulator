@@ -2,15 +2,52 @@
 
 Versions follow [semantic versioning](https://semver.org); the number is in the file `VERSION` and `./nac-emu version` prints it. Before 1.0.0, commands, file names and the dump's format may still change between minor versions.
 
-## Unreleased
+## 0.2.0 (2027-01-02)
 
-- **Choose the car**: `--car BRAND/MODEL/POWERTRAIN` (`hmi`, `cockpit`, `system`, `android-auto`), the variable `NAC_CAR`, and three lists on the cockpit's Coding page give the NAC another brand (skin), model (drawings) and powertrain (energy pages of a hybrid or electric car). `nac-emu cars` lists them (docs/CARS.md).
+The simulated car follows the rules of the real vehicle microcontroller, a NAC without NAND can be dumped and set up, and the NAC can be put in another car. A minor version and not a patch: a mod that worked here only because the emulator let everything through stops working.
+
+**To update a clone you already have**: `git pull`, `rm hmi/build/.done`, then `./nac-emu setup /path/to/nac-dump` again. It builds the changed programs; what was read from the dump is kept.
+
+The vehicle microcontroller (VuC), from [@morcibacsi](https://github.com/morcibacsi) (#1):
+
 - **Not every frame the NAC sends reaches the simulated car any more.** The NAC's vehicle microcontroller (VuC), now simulated too, lets through 28 CAN identifiers and three long messages; the rest is logged as `refused` and has no effect (`car/vuc.py`, car/README.md). A program that sends another frame seemed to work here and did nothing in the car.
 - **The NAC gets most frames of the car only when they change**, as from the real microcontroller, with their real length and, for six of them, a time. A program that relied on the repeats worked here and not in the car.
 - **Default values for a frame the car has stopped sending**, after 5.1 s, as from the real microcontroller. `stop=ID` and `resume=ID` (or `all`), new commands of the simulated car, make a frame go missing.
 - **`can=ID:HEX`**, a command of the simulated car: a frame another device sends. The `rx` lines of `can.sock` use it; a script given as `NAC_BSI` must have it for them to work.
 - **For those who have their own `NAC_BSI` or read `/dev/vuc_can`**: the messages to the NAC now begin with `02`, as from the real microcontroller, no longer with `42`. With an older `NAC_BSI`, `can.sock` has no `rx` line at all. In its `tx` lines a frame shorter than 8 bytes is filled with zeros up to 8, as on the bus.
+
+And on top of it:
+
 - **Permissive mode, to try a mod**: "VuC filter" in the cockpit's Bus panel, or the command `vuc=open`, lets every frame through both ways and logs what a real car would refuse. Strict, the rules above, is back at every start and with `vuc=strict`.
+- **Messages wait for a program of the NAC that is late**, in order, up to 256 kB: a lost frame would leave a wrong value until its next change. Beyond that they are dropped, and `RUN/serial.log` says so once.
+- **docs/VUC.md**, new: what the VuC is, its devices, and what this means for a mod.
+
+NAC without NAND, from [@hartrusion](https://github.com/hartrusion) (#2):
+
+- **`tools/nac-dump-usb.sh` and `setup` take a NAC that has only an eMMC** (seen on a Corsa F). `system` has what it needs to start from such a dump, but no such start is confirmed yet: reports are welcome. The dump script finds out by itself which kind it is; for a NAC with a NAND nothing changes. On an unknown storage it stops without copying a partition and leaves `report.txt` on the stick.
+
+Screens, from [@hartrusion](https://github.com/hartrusion) (#3, #4):
+
+- **The factory screens (`hmi`, `cockpit`) use the PC's graphics card when there is one**, and 60 pictures per second instead of 30. On its author's PC (GeForce RTX 3080) the change between two tabs went from 5 to 8 pictures per second to about 40. `NAC_GPU=0` keeps them in software. An existing clone needs the update above. In the whole system the card stays on request (`--gpu`): with a GeForce RTX 3070 it changed neither the time of a page nor the pictures per second there.
+- **The on-screen keyboard no longer blinks in the whole system**: only complete pictures reach the display.
+- **Very long presses**: a key held 5 s or 10 s sends the codes of the car while it is still held. `media` for 5 s or `car` for 10 s opens the engineering menu, if the coding allows it (`ERG_OVIP_DTR_BTEL_ENGINEERING_MODE_000=01`).
+- **`RUN/out/services.log`** ("Whole system: services" in the cockpit's Logs tab): which services are starting, for how long, and which ones wait for them.
+
+Another car:
+
+- **Choose the car**: `--car BRAND/MODEL/POWERTRAIN` (`hmi`, `cockpit`, `system`, `android-auto`), the variable `NAC_CAR`, and three lists on the cockpit's Coding page give the NAC another brand (skin), model (drawings) and powertrain (energy pages of a hybrid or electric car). `nac-emu cars` lists them (docs/CARS.md).
+- **`corsa-e` has the settings and the state of a real car**, made anonymous. `tools/profile-from-recording.py --anonymous` now also empties what tells a driver's habits in an electric car: charge and climate schedules, consumption, range.
+
+Fixed:
+
+- **The whole system stopped when a client of `can.sock` sent a line and left at once.**
+- **`guest.py key`**: Ctrl-C lets go of the key; it stayed down for the NAC.
+
+Known: in permissive mode the line "a program does not read /dev/vuc_can, messages lost" can show in `RUN/serial.log` without any visible effect. `SensorFramework` opens the device twice; the second connection probably only writes (not checked).
+
+Thanks to the two new contributors, [@morcibacsi](https://github.com/morcibacsi) for reading the rules of the VuC in its firmware and writing them down as code, and [@hartrusion](https://github.com/hartrusion) for the NAC without NAND, the graphics card, the engineering menu and the keyboard.
+
+Run for 0.2.0: `./nac-emu test`; `setup` from nothing with the dump of a NAC with a NAND; the whole system (`system --light`) in strict and permissive mode, with the pages climate, driving and applications, climate both ways, the engineering menu, and as a DS 7, a 508 Hybrid and a Corsa-e; the Android Auto bench with a virtual phone (`android-auto/end_to_end.py`: 28 checks). Not run again: `setup --mods`, `system` without `--light` and with `--net`, a phone through the cockpit, `cluster-media`, `sensors`, the examples. Not run here: the dump script on a real NAC, a dump without NAND (its author ran `setup` with his; a start of the whole system from one is not confirmed).
 
 ## 0.1.4 (2026-12-27)
 
