@@ -4,6 +4,13 @@
 
     python3 -B vuc_test.py
 """
+import os
+import socket
+import struct
+import subprocess
+import sys
+import tempfile
+import time
 import unittest
 
 import vuc
@@ -160,6 +167,7 @@ class BodyComputer(unittest.TestCase):
         self.bsi.presses, self.bsi.timers, self.bsi.sequence = {}, [], 0
         self.bsi.muted, self.bsi.delay, self.lines = False, 0, []
         self.bsi.vuc, self.bsi.ready, self.bsi.replay = vuc.Receiver(), False, None
+        self.bsi.strict, self.bsi.watchers = True, set()
         self.got, self.listening = [], True
         self.bsi.send = self.send
         self.bsi.log = self.lines.append
@@ -256,10 +264,116 @@ class BodyComputer(unittest.TestCase):
             "refused 4202036408" + "80" + "00" * 7 + " [RTR] CAN TxUSDT (0x364) from SOC - Size 8 - CAN Id ERROR"])
         self.assertEqual((self.bsi.presses, self.bsi.vehicle.seen), ({}, {}))
 
+    def test_permissive_then_strict_again(self):
+        self.bsi.ready = True
+        self.frames(100)
+        self.bsi.command("vuc=open")
+        self.assertEqual(set(self.frames(200)), set(vuc.RECEIVED))                  # unchanged ones too
+        for can_id, data in ((0x268, b"\1" * 8), (0x7A0, b"\2" * 3), (0x161, b"\3" * 8)):
+            self.got.clear()
+            self.bsi.command(f"can={can_id:x}:{data.hex()}")
+            self.assertEqual(list(map(vuc.received, self.got)), [(can_id, data)])   # whole, any identifier
+        self.lines.clear()
+        self.bsi.receive(Plugin(message(1, 0x268, b"\x32" * 8)))
+        self.bsi.receive(Plugin(message(2, 0x7A0, bytes(20))))
+        self.assertEqual({i: self.bsi.vehicle.seen[i] for i in (0x268, 0x7A0)}, {0x268: b"\x32" * 8, 0x7A0: bytes(20)})
+        self.assertEqual([line.split()[:2] for line in self.lines],
+                         [["let", "through"], ["tx", "0x268"], ["let", "through"], ["tx", "0x7a0"]])
+        self.assertIn("(a real car refuses it) [RTR] CAN TxUUDT (0x268)", self.lines[0])
+        for bad in (message(1, 0x268, bytes(9)), message(1, 0x800, bytes(8)), message(3, 0x268, bytes(8))):
+            self.bsi.receive(Plugin(bad))
+            self.assertTrue(self.lines[-1].startswith("refused "), self.lines[-1])
+
+        self.bsi.command("stop=260")
+        for i in range(1, 100):
+            self.assertNotIn(0x260, self.frames(200 + i / 10))                      # no default value
+        self.bsi.command("resume=260")
+        self.frames(210)
+        self.bsi.command("vuc=strict")
+        self.assertEqual(set(self.frames(215)) - {0x276}, vuc.ALWAYS)               # nothing again, no default value
+        self.assertEqual(set(self.frames(220)) - {0x276}, vuc.ALWAYS)
+        self.bsi.receive(Plugin(message(1, 0x268, bytes(8))))
+        self.assertTrue(self.lines[-1].startswith("refused "))
+        self.bsi.command("vuc=on")
+        self.assertEqual((self.lines[-1], self.bsi.strict), ("bad command vuc=on", True))
+
     def test_a_short_frame_before_a_whole_one(self):
         self.bsi.receive(Plugin(message(1, 0x21B, b"\x01")))
         self.bsi.receive(Plugin(message(1, 0x21B, bytes(8))))
         self.assertEqual(len(self.lines), 2)
+
+
+class WholeSystem(unittest.TestCase):
+    """system/car.py and its bsi.py, with this test in place of the virtual machine."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory(prefix="vuc-")
+        self.addCleanup(folder.cleanup)
+        self.run_dir = folder.name
+        link = socket.socket(socket.AF_UNIX)
+        self.addCleanup(link.close)
+        link.bind(f"{self.run_dir}/vuc-link.sock")
+        link.listen()
+        link.settimeout(10)
+        here = os.path.dirname(os.path.abspath(__file__))
+        env = {k: v for k, v in os.environ.items() if k != "NAC_BSI"}
+        car = subprocess.Popen([sys.executable, "-B", f"{here}/../system/car.py", self.run_dir], env=env)
+        self.guest = link.accept()[0]
+        self.addCleanup(self.guest.close)
+        self.addCleanup(car.wait, 10)                   # first: car.py is stopped before its link is closed
+        self.addCleanup(car.terminate)
+        client = socket.socket(socket.AF_UNIX)
+        self.addCleanup(client.close)
+        client.connect(f"{self.run_dir}/can.sock")
+        client.settimeout(0.05)
+        self.client, self.text, self.lines = client, b"", []
+
+    def write(self, data):
+        """The head unit writes to /dev/vuc_can."""
+        self.guest.sendall(struct.pack("<BBH", 0, 0, len(data)) + data)
+
+    def wait_line(self, start):
+        end = time.monotonic() + 10
+        while not any(line.startswith(start) for line in self.lines):
+            self.assertLess(time.monotonic(), end, (start, self.lines[-20:]))
+            try:
+                *lines, self.text = (self.text + self.client.recv(65536)).split(b"\n")
+                self.lines += [x.decode() for x in lines]
+            except TimeoutError:
+                pass
+
+    def command(self, line):
+        with open(f"{self.run_dir}/control", "w") as f:
+            f.write(line + "\n")
+        end = time.monotonic() + 10
+        while True:
+            with open(f"{self.run_dir}/bsi.log") as f:
+                if f"command {line}\n" in f.read():
+                    return
+            self.assertLess(time.monotonic(), end, line)
+            time.sleep(0.01)
+
+    def both_ways(self, n):
+        """Frames 0x268 and 0x7A0 from each side, then one that passes in every mode."""
+        self.lines.clear()
+        for can_id in (0x268, 0x7A0):
+            self.write(message(1, can_id, bytes((n,)) * 8))
+            self.command(f"can={can_id:x}:" + f"{n:02x}" * 8)
+        self.write(message(1, 0x364, bytes((0, n)) + bytes(6)))
+        self.wait_line(f"tx 364 00{n:02x}" + "00" * 6)
+        self.command(f"can=305:{n:02x}")
+        self.wait_line(f"rx 305 {n:02x}")
+        return {line for line in self.lines if line.split()[2] == f"{n:02x}" * 8}      # not the car's own 0x268
+
+    def test_can_sock_follows_the_mode(self):
+        self.write(b"\x42\0\0\0\0\1")
+        self.wait_line("rx ")                          # the virtual car has the head unit
+        strict = {"rx 268 " + "01" * 8}                 # 0x268: a frame the NAC receives
+        self.assertEqual(self.both_ways(1), strict)
+        self.command("vuc=open")
+        self.assertEqual(self.both_ways(2), {f"{way} {i} " + "02" * 8 for way in ("tx", "rx") for i in ("268", "7a0")})
+        self.command("vuc=strict")
+        self.assertEqual(self.both_ways(3), {"rx 268 " + "03" * 8})
 
 
 if __name__ == "__main__":

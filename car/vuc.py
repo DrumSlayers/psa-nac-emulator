@@ -33,6 +33,11 @@ normal state (0x036), nor for a frame lost before the NAC was ready, but those o
 Not modelled: the clock message 02 0a (the plugin leaves the time at 0 without it) and the state messages 02 05 to
 02 0c; the VuC's own filtering of the day and night bit of 0x036, and a repeat of 0x0E1 for two values of its beep
 delay; the end of the watch when the whole bus goes to sleep.
+
+All of the above is the strict mode, the default of the simulated car. In permissive mode (command vuc=open), for the
+author of a mod to see further than a real car would let him: every well-formed 42 01 or 42 02 message with an 11-bit
+identifier reaches the car, what the VuC would refuse being said in the log; and the NAC gets every frame of the car
+each time, whatever its identifier, with no default value. The mode is held by the simulated car (bsi.Bsi.strict).
 """
 import time
 
@@ -63,10 +68,17 @@ KEPT = {can_id: bytes.fromhex(mask) for can_id, mask in {
     0x0E0: "000007ff0007ff", 0x0E6: "007fff7fff000000", 0x217: "00000000000000ff", 0x236: "0f000000001f0000",
     0x2E0: "000007ff0007ff", 0x350: "0300001f1f0f0f00", 0x3D0: "001f1f000000"}.items()}
 KINDS = {1: ("TxUUDT", 8), 2: ("TxUSDT", 246)}      # kind -> (name in the VuC's log, longest data)
+MODES = {"strict": True, "open": False}             # command vuc=...: Bsi.strict
+MODE_QUERY = b"vuc?"        # written on the socket of the car by who has to follow its mode (system/car.py)
 
 
 class Refused(ValueError):
-    """The VuC does not send this message; the text is that of its log."""
+    """The VuC does not send this message; the text is that of its log. frame: (identifier, data) if the message is
+    well-formed and only its identifier is not in the VuC's table, else None."""
+
+    def __init__(self, text, frame=None):
+        super().__init__(text)
+        self.frame = frame
 
 
 def frame(message):
@@ -83,12 +95,30 @@ def frame(message):
     if len(data) != size:
         raise Refused(f"[RTR] CAN {name} (0x{can_id:x}) from SOC : bad length (0x{size:x})")
     if kind == 1:
+        data = data.ljust(8, b"\0")                 # the VuC lays a short frame over 8 zero bytes
         if can_id not in FRAMES:
-            raise Refused(f"[RTR] CAN TxUUDT (0x{can_id:x}) not updatable by SOC")
-        return can_id, data.ljust(8, b"\0")         # the VuC lays a short frame over 8 zero bytes
-    if can_id not in LONG:
-        raise Refused(f"[RTR] CAN TxUSDT (0x{can_id:x}) from SOC - Size {size} - CAN Id ERROR")
+            raise Refused(f"[RTR] CAN TxUUDT (0x{can_id:x}) not updatable by SOC",
+                          (can_id, data) if can_id <= 0x7FF else None)
+    elif can_id not in LONG:
+        raise Refused(f"[RTR] CAN TxUSDT (0x{can_id:x}) from SOC - Size {size} - CAN Id ERROR",
+                      (can_id, data) if can_id <= 0x7FF else None)
     return can_id, data
+
+
+def gate(message, strict=True):
+    """(identifier, data, why) of what reaches the car, or Refused. why: None, or, in permissive mode, the text of the
+    refusal of the real VuC for a message that is let through."""
+    try:
+        return (*frame(message), None)
+    except Refused as why:
+        if strict or why.frame is None:
+            raise
+        return (*why.frame, str(why))
+
+
+def mode(strict):
+    """The answer to MODE_QUERY, also written at each change."""
+    return b"vuc=strict" if strict else b"vuc=open"
 
 
 class Receiver:
@@ -105,20 +135,26 @@ class Receiver:
     def nac_starts(self):
         self.sent.clear()
 
-    def message(self, can_id, data, ready=True, now=None):
-        """What the NAC reads when this frame is on the bus, or None. ready: whether the NAC has said so."""
-        if can_id in LONG_RECEIVED:
-            return b"\x02\x02" + can_id.to_bytes(2, "big") + bytes((len(data),)) + data if ready else None
+    def message(self, can_id, data, ready=True, now=None, strict=True):
+        """What the NAC reads when this frame is on the bus, or None. ready: whether the NAC has said so.
+
+        Permissive mode keeps the same state as strict mode, so that going back to it repeats nothing."""
         length = RECEIVED.get(can_id)
+        if length is not None:
+            kept = bytes(data[:length]).ljust(length, b"\0")
+            self.last[can_id] = kept
+            self.present(can_id, now)
+        if not ready:
+            return None
+        frame = can_id.to_bytes(2, "big") + bytes((len(data),)) + data     # as on the bus
+        if can_id in LONG_RECEIVED or not strict and len(data) > 8:
+            return b"\x02\x02" + frame
         if length is None:
+            return None if strict else b"\x02\x01" + frame
+        if strict and can_id not in ALWAYS and self.sent.get(can_id) == kept:
             return None
-        data = bytes(data[:length]).ljust(length, b"\0")
-        self.last[can_id] = data
-        self.present(can_id, now)
-        if not ready or can_id not in ALWAYS and self.sent.get(can_id) == data:
-            return None
-        self.sent[can_id] = data
-        return self._build(can_id, data)
+        self.sent[can_id] = kept
+        return self._build(can_id, kept) if strict else b"\x02\x01" + frame
 
     def present(self, can_id, now=None):
         """The car sends this frame, whatever its data."""
@@ -126,10 +162,12 @@ class Receiver:
         self.lost.discard(can_id)
         self.lost_early.discard(can_id)
 
-    def defaults(self, ready=True, now=None):
+    def defaults(self, ready=True, now=None, strict=True):
         """[(identifier, message)]: what the NAC reads for the frames the car has stopped sending. To be called often."""
         now = time.monotonic() if now is None else now
         gap, self.checked = now - (now if self.checked is None else self.checked), now
+        if not strict:
+            return []
         if gap > 1:                  # the emulator was stopped or late, not the car
             self.heard = {can_id: min(now, at + gap) for can_id, at in self.heard.items()}
         if 0x036 in self.last and self.last[0x036][4] & 7 in (0, 2, 3, 4):      # not the normal state of the network

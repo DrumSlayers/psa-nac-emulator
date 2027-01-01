@@ -57,6 +57,7 @@ class _SimCar(bsi.Bsi):
     def drop(self, conn):
         if peer := self.peers.pop(conn, None):
             self.selector.unregister(conn)
+            self.watchers.discard(conn)
             conn.close()
             if peer[1]:
                 self.log("NAC CAN plugin unplugged from the car")
@@ -74,18 +75,18 @@ class _SimCar(bsi.Bsi):
 
     def push(self, can_id, data):
         """A frame on the car's bus: the VuC of each NAC passes it on, or not (../car/vuc.py)."""
-        self.vuc.message(can_id, data, ready=False)
+        self.vuc.message(can_id, data, ready=False, strict=self.strict)
         for conn, (_, ready, receiver) in list(self.peers.items()):
-            message = receiver.message(can_id, data, ready)
+            message = receiver.message(can_id, data, ready, strict=self.strict)
             if message and not self._to(conn, message):
                 receiver.forget(can_id)
 
     def push_defaults(self):
         """What the VuC of each NAC gives for the frames the car has stopped sending."""
-        self.vuc.defaults(ready=False)
+        self.vuc.defaults(ready=False, strict=self.strict)
         given = set()
         for conn, (_, ready, receiver) in list(self.peers.items()):
-            for can_id, message in receiver.defaults(ready):
+            for can_id, message in receiver.defaults(ready, strict=self.strict):
                 if self._to(conn, message):
                     given.add(can_id)
                 else:
@@ -103,6 +104,9 @@ class _SimCar(bsi.Bsi):
             message = b""
         if not message:
             self.drop(conn)
+        elif message == vuc.MODE_QUERY:          # system/car.py of a whole system, through relay.py
+            self.watchers.add(conn)
+            self.tell_mode(conn)
         elif message.startswith(b"cmd "):        # "control" FIFO of a NAC, passed on by relay.py
             self.bus.car_command(message[4:].decode("ascii", "replace"))
         elif len(message) >= 2 and message[0] == 0x42:
@@ -116,10 +120,12 @@ class _SimCar(bsi.Bsi):
                 self.log("NAC CAN plugin stopped")
             elif kind in (0x01, 0x02, 0x03, 0x04):
                 try:
-                    can_id, data = vuc.frame(message)
+                    can_id, data, refusal = vuc.gate(message, self.strict)
                 except vuc.Refused as why:           # not on the bus: neither the car nor the cluster sees it
                     self.log(f"refused {message.hex()} {why}")
                     return
+                if refusal:
+                    self.log(f"let through {message.hex()} (a real car refuses it) {refusal}")
                 self.bus.from_nac(can_id, data)
                 self.vehicle.on_tx(can_id, data)
                 if can_id == 0x364 and len(data) == 8 and conn in self.peers:
@@ -245,7 +251,8 @@ class Bus(QObject):
         car = self.sim.car.state
         v = {k: dict(x) if isinstance(x, dict) else x for k, x in self._v.items()}
         v.update({k: car[k] for k in ("temp_l", "temp_r", "centre", "fan", "ac", "acmax", "dir_l", "dir_r", "recirc")},
-                 dir=car["dir_l"], defrost=car["ac"] == bsi.AC_DEFROST, muted=self.sim.muted, silent=self.silent)
+                 dir=car["dir_l"], defrost=car["ac"] == bsi.AC_DEFROST, muted=self.sim.muted, silent=self.silent,
+                 strict=self.sim.strict)
         return v
 
     def publish(self):

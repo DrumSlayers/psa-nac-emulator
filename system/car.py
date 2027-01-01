@@ -13,7 +13,7 @@ RUNDIR/can.sock (stream, several clients): one line per CAN frame, identifier an
 microcontroller does not put on the bus (../car/vuc.py) is not there, but in RUNDIR/bsi.log; a frame of the car that it
 does not pass on (most of those that have not changed) is not there either. A "rx ID DATA" line written by a client is
 a frame on the car's bus, sent once (command can= of bsi.py; the body computer keeps sending its own state frames:
-change the car's state through RUNDIR/control).
+change the car's state through RUNDIR/control). In permissive mode (command vuc=open) all of it is there.
 
 Front panel (the server says "caps rx key" to each new client):
   key NAME down|up   NAME: climate nav car media apps config phone (hold 0.8 s or more = long press),
@@ -64,10 +64,10 @@ def received_line(msg):
     return f"rx {frame[0]:x} {frame[1].hex()}\n".encode() if frame else None
 
 
-def sent_line(msg):
+def sent_line(msg, strict=True):
     """'tx 364 00..' for a message of the head unit that ends up on the bus, else None."""
     try:
-        can_id, data = vuc.frame(msg)
+        can_id, data, _ = vuc.gate(msg, strict)
     except vuc.Refused:
         return None
     return f"tx {can_id:x} {data.hex()}\n".encode()
@@ -127,6 +127,7 @@ def main(run):
         clients = {}                     # socket -> partial line
         held = {}                        # front panel key -> time it went down
         can, buf, seen = None, b"", set()
+        strict = True                    # the mode of the virtual car, which holds it: see vuc.MODE_QUERY
         pending = []                     # (time, device, data) to send to the guest
         # the CAN plugin says "ready" (42 00 ...) once, when it starts; bsi.py sends nothing to a connection that has
         # not said it, so a new connection to bsi.py hears it again from here
@@ -187,13 +188,15 @@ def main(run):
                     continue
                 if key.data == "can":
                     data = can.recv(4096)
-                    if data:
+                    if data.startswith(b"vuc="):         # for this program, not for the head unit
+                        strict = data != vuc.mode(False)
+                    elif data:
                         send(CAN, data)
                         publish(received_line(data))
                     else:
                         sel.unregister(can)
                         can.close()
-                        can = None
+                        can, strict = None, True
                     continue
                 chunk = link.recv(65536)
                 if not chunk:
@@ -213,11 +216,12 @@ def main(run):
                         if can is None and kind != 2:
                             can = connect(bsi_sock, socket.SOCK_SEQPACKET)
                             sel.register(can, selectors.EVENT_READ, "can")
+                            can.send(vuc.MODE_QUERY)
                             if kind == 0 and plugin_ready and data != plugin_ready:
                                 can.send(plugin_ready)
                         if kind == 0:
                             can.send(data)
-                            publish(sent_line(data))
+                            publish(sent_line(data, strict))
                     elif dev == SYS and kind == 0:
                         print(f"{time.strftime('%T')} sys rx {data.hex()}", file=log)
                         if data[:1] == b"\xc1" and not any(data[1:]):      # initial request of the lifecycle reader

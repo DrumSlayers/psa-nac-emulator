@@ -152,6 +152,45 @@ class Car(unittest.TestCase):
         self.assertTrue(any("(0x268) not updatable by SOC" in n for n in notes), notes)
         self.assertFalse([s for s in self.seen if s[:2] == ("tx", 0x268)])
 
+    def test_vuc_permissive_and_back_to_strict_from_the_control_fifo(self):
+        def command(line, strict):
+            with open(self.dir / "control", "w") as f:
+                f.write(line + "\n")
+            self.assertTrue(wait_until(lambda: self.bus.vehicle["strict"] is strict))
+
+        def from_nac(can_id):
+            self.seen.clear()
+            self.plugin.send(bytes((0x42, 0x01)) + can_id.to_bytes(2, "big") + b"\x08" + bytes((0x32,)) * 8)
+            self.button(0, 0, False)                              # 0x364, which passes in both modes
+            self.assertTrue(wait_until(lambda: any(s[:2] == ("tx", 0x364) for s in self.seen)))
+            return any(s[:2] == ("tx", can_id) for s in self.seen)
+
+        notes, states = [], []
+        self.bus.note.connect(notes.append)
+        self.bus.state.connect(states.append)
+        self.assertIs(self.bus.vehicle["strict"], True)
+        self.assertTrue(wait_until(lambda: {0x260, 0x0B6} <= self.receive().keys()))
+        self.assertFalse(from_nac(0x7A0))
+        command("vuc=open", False)
+        self.assertIs(states[-1]["strict"], False)
+        for can_id in (0x268, 0x7A0):
+            self.assertTrue(from_nac(can_id))
+            self.bus.send_rx(can_id, bytes((can_id & 0xFF,)) * 8)
+            self.assertTrue(wait_until(lambda: self.receive().get(can_id) == bytes((can_id & 0xFF,)) * 8))
+        self.assertTrue(any(n.startswith("let through 4201026808") for n in notes), notes)
+        self.got.pop(0x260)
+        self.assertTrue(wait_until(lambda: 0x260 in self.receive()))        # unchanged, sent at each cycle
+
+        command("vuc=strict", True)
+        self.assertFalse(from_nac(0x268))
+        wait_until(lambda: False, 0.1)
+        self.receive()
+        self.got.clear()
+        self.bus.send_rx(0x7A0, bytes(8))
+        wait_until(lambda: False, 1.2)                            # two periods of 0x260
+        self.assertNotIn(0x7A0, self.receive())
+        self.assertNotIn(0x260, self.got)
+
     def test_car_commands_from_the_control_fifo_and_injections(self):
         self.assertTrue(wait_until(lambda: 0x350 in self.receive()))
         with open(self.dir / "control", "w") as f:

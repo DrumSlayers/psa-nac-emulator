@@ -14,7 +14,7 @@ and speaks the plugin's framing, one message per packet:
                            02 01, 02 02, 02 03 ...      received CAN frame (vuc.py)
 
 Of the frames the NAC sends, only those the real VuC puts on the bus reach the car (vuc.py); the others are logged as
-"refused", with the line the VuC writes in its own log.
+"refused", with the line the VuC writes in its own log. vuc=open lifts these rules, both ways (vuc.py).
 
 The car sends every frame the NAC receives, cyclically and on change; as the real VuC does, vuc.py passes most of them
 on to the NAC only when they change (vehicle.py: their state, and what
@@ -32,11 +32,13 @@ Commands, one per line, on stdin or on --control FIFO:
   stop=ID[,ID...]|all  the car does not send these frames any more (after 5 s the VuC gives the NAC default values)
   resume=ID[,ID...]|all
   can=ID:HEX        a frame another device of the car sends, once (the car takes its own back at the next cycle)
+  vuc=strict|open   the rules of the real VuC (strict, at each start), or every frame passes (vuc.py)
   sNNN, NAME, 0xID  without "=": writes the value the car holds in the log
   replay=FILE[,HH:MM:SS[,SPEED]]  a trip recorded by signal-recorder.py takes the car's place (replay.py), buttons then
   do nothing;  replay=off  back to the simulated car
 """
 import argparse
+import contextlib
 import heapq
 import json
 import os
@@ -200,6 +202,8 @@ class Bsi:
         self.car = Car()
         self.vehicle = Vehicle()
         self.vuc = vuc.Receiver()
+        self.strict = True           # the rules of the real VuC (vuc.py); the one place that holds the mode
+        self.watchers = set()        # sockets told of the mode (vuc.MODE_QUERY)
         self.muted = False
         self.replay = None
         self.presses = {}
@@ -289,6 +293,8 @@ class Bsi:
                 if unknown := [f"{i:03X}" for i in ids if i not in self.vehicle.frames]:
                     raise ValueError(f"the car does not send {', '.join(unknown)}")
                 getattr(self.vehicle, key)(*ids)
+            elif key == "vuc":
+                self.set_strict(vuc.MODES[value])
             elif key == "can":
                 can_id, data = value.split(":")
                 can_id, data = int(can_id, 16), bytes.fromhex(data)
@@ -309,6 +315,15 @@ class Bsi:
         except (KeyError, ValueError, OSError):
             self.log("bad command " + line)
 
+    def set_strict(self, strict):
+        self.strict = strict
+        for conn in list(self.watchers):
+            self.tell_mode(conn)
+
+    def tell_mode(self, conn):
+        with contextlib.suppress(OSError):          # gone: found at its next read
+            conn.send(vuc.mode(self.strict), socket.MSG_DONTWAIT | socket.MSG_NOSIGNAL)
+
     def accept(self, _):
         conn, _address = self.listener.accept()
         self.drop()
@@ -322,6 +337,7 @@ class Bsi:
             self.selector.unregister(self.peer)
             self.peer.close()
             self.peer = None
+            self.watchers.clear()
             self.ready = False
             self.buttons = bytes(8)
             self.log("plugin gone")
@@ -343,14 +359,14 @@ class Bsi:
 
     def transmit(self, can_id, data, now=None):
         """A frame on the car's bus: the VuC passes it on to the NAC, or not."""
-        message = self.vuc.message(can_id, data, self.ready, now)
+        message = self.vuc.message(can_id, data, self.ready, now, self.strict)
         if message and not self.send(message):
             self.vuc.forget(can_id)
 
     def flush_defaults(self, now):
         """What the VuC gives for the frames the car has stopped sending."""
         given = []
-        for can_id, message in self.vuc.defaults(self.ready, now):
+        for can_id, message in self.vuc.defaults(self.ready, now, self.strict):
             if self.send(message):
                 given.append(f"0x{can_id:03x}")
             else:
@@ -390,6 +406,10 @@ class Bsi:
         if not message:
             self.drop()
             return
+        if message == vuc.MODE_QUERY:
+            self.watchers.add(conn)
+            self.tell_mode(conn)
+            return
         kind = message[1] if len(message) > 1 and message[0] == 0x42 else None
         if kind == 0x00:
             self.log("plugin ready")
@@ -402,10 +422,12 @@ class Bsi:
             self.log("plugin shutdown")
         elif kind in (0x01, 0x02, 0x03, 0x04):
             try:
-                can_id, data = vuc.frame(message)
+                can_id, data, refusal = vuc.gate(message, self.strict)
             except vuc.Refused as why:
                 self.log(f"refused {message.hex()} {why}")
                 return
+            if refusal:
+                self.log(f"let through {message.hex()} (a real car refuses it) {refusal}")
             self.log(f"tx 0x{can_id:03x} {data.hex()}")
             self.vehicle.on_tx(can_id, data)
             if can_id == 0x364 and len(data) == 8:

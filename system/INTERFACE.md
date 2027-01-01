@@ -31,6 +31,9 @@
     the bus is not published; `RUN/bsi.log` has it as `refused` (`../car/vuc.py`).
     `rx` is what the VuC passes on: most frames only when they change, so a new client sees the others at their next change.
     A frame the car has stopped sending is there once with its default value.
+    After the command `vuc=open` (permissive mode, `../car/README.md`), and until `vuc=strict`, every frame of both
+    sides is there. `car.py` learns the mode from the virtual car, also with a `NAC_BSI`: it writes `vuc?` on the car's
+    socket, which answers `vuc=strict` or `vuc=open`, then writes the same at each change.
   - in: `rx ID DATA` puts a frame on the car's bus, once (command `can=` of bsi.py, which a `NAC_BSI` must have too;
     bsi.py keeps sending its own state frames). The VuC passes it on to the head unit if it is one the NAC receives.
   - in: `key NAME down|up`, NAME = `climate nav car media apps config phone volume+ volume-`

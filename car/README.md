@@ -32,6 +32,7 @@ Needs: `bwrap`, `qemu-arm-static`, `dbus-daemon`, and what `setup.sh` made (`../
 | `0xID=HEX` | the 8 bytes of a frame: `0x1E1=8080808700000000` |
 | `sNNN`, `NAME`, `0xID` | without `=`: the value the car holds, written to `bsi.log` (`value 0x260 8034…`) |
 | `can=ID:HEX` | a frame another device of the car sends, once: `can=268:3210000000000000` |
+| `vuc=strict\|open` | the rules of the real VuC (`strict`, at each start), or [permissive mode](#permissive-mode) |
 | `stop=ID[,ID...]`, `resume=ID[,ID...]` | the car stops sending these frames, as when their device has failed, and sends them again: `stop=2AD,350`; `all` for every frame |
 | `reset`, `show` | initial state; print the state |
 | `replay=FILE[,HH:MM:SS[,SPEED]]` | replays a recording of CAN signals instead of the simulated car (`replay.py`), `replay=off` comes back |
@@ -137,6 +138,15 @@ When the car has not sent a frame for 5.1 s, the VuC gives the NAC a **default v
 Try it with `stop=ID`, or "Cut the heartbeat" in the cockpit.
 
 Read in the VuC's firmware 44.07.33.32, not compared with a real NAC. The frames sent only on change were also seen on a NAC of 42.01.72.32. A new connection of the plugin is taken for a start of the NAC. Not modelled: see the top of `vuc.py`.
+
+### Permissive mode
+
+The rules above are the **strict** mode, the default at each start and the only one that tells what a car would do. `vuc=open` (or "VuC filter: Permissive" in the cockpit's Bus panel) lifts them, to see further into a mod:
+
+- every well-formed `42 01` or `42 02` message with an 11-bit identifier reaches the simulated car (same longest data as above). What the VuC would refuse is logged as `let through`, with the line it would write;
+- every frame of the car reaches the NAC each time the car sends it, whole and under any identifier, with no time and no default value.
+
+`vuc=strict` applies the rules again at once: the NAC is not sent again what it already has.
 
 ## The model of the car is an assumption
 
