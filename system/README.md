@@ -184,6 +184,7 @@ Simulated or replaced:
 | Vehicle microcontroller, car | `src/vucshim.c` + `src/vucd.c` in the guest, `car.py` + `../car/bsi.py` on the PC |
 | Touch screen driver | `src/touchbridge.c` |
 | NAND (persistence) | `nandsim`, filled with the car's mtd0 |
+| eMMC boot partition (persistence of a NAC without NAND) | a disk with the car's mmcblk1boot0, in place of `nandsim` |
 | Kernel module serving the coding images | files in `/var/lib/nac-iio` (from the dump) + `../cluster-media/erg/pcl_erg.so`, which answers the programs' reads of the car's coding from them |
 | Watchdogs, reboot on failure | off (`guest/`) |
 | "VLow" persistence store (`/dev/vlow`, a driver of the car) | `src/vlowstub.c` in place of its plugin: "no data" at once, the programs use their default values |

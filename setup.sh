@@ -87,7 +87,6 @@ dump() {
         [ -f "$DUMP/$f" ] || die "not a NAC dump, $f is missing in $DUMP. setup needs MD5SUMS, system.tar, mmcblk1p1.part0000, mmcblk1p2.part0000 and $coding, under these names and with these names in MD5SUMS (docs/DUMP.md)"
     done
     [ -f "$DUMP/mmcblk1p3.part0000" ] || echo "mmcblk1p3 is not in the dump: everything but system/ will work"
-    [ $coding = mtd0.part0000 ] || echo "a NAC without NAND: system/ does not support it yet"
     if [ "$(readlink "$D/dump" 2> /dev/null)" != "$DUMP" ]; then
         say "checking the dump (a few minutes)"
         (cd "$DUMP" && md5sum -c --quiet MD5SUMS) ||

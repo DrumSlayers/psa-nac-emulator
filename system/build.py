@@ -7,7 +7,7 @@
                   tree NAC_ROOTFS adds, changes and removes; NAME is the name of that folder: rootfs.img for
                   ../data/rootfs (the dump as it is), rootfs-mods.img for ../data/rootfs-mods
   img/p3.img      mmcblk1p3 (the NAC's writable eMMC partition), from the dump
-usage: build.py [initrd|rootfs|p3|nba|dtb|p1]...   (default: whatever is missing)
+usage: build.py [initrd|rootfs|p3|nba|boot0|dtb|p1]...   (default: whatever is missing)
 A step stopped halfway leaves img/NAME.partial, made again at the next start.
 An image is not rebuilt when its tree changes: delete it. The build stops if the tree changes a file that the
 emulation replaces (glibc, graphics libraries).
@@ -314,6 +314,11 @@ def nba():
     copy("nba.img", [f"{DUMP}/mtd0.part0000"])
 
 
+def boot0():
+    """mmcblk1boot0 of a NAC without NAND, which keeps there what the others have in mtd0."""
+    copy("boot0.img", [f"{DUMP}/mmcblk1boot0.part0000"])
+
+
 def p3():
     copy("p3.img", sorted(glob.glob(f"{DUMP}/mmcblk1p3.part*")))
 
@@ -325,7 +330,11 @@ def p1():
 
 if __name__ == "__main__":
     steps = {"initrd": (initrd, "initrd.gz"), "rootfs": (rootfs, ROOT_IMAGE), "p3": (p3, "p3.img"),
-             "nba": (nba, "nba.img"), "dtb": (dtb, "nac.dtb"), "p1": (p1, "p1.img")}
+             "nba": (nba, "nba.img"), "boot0": (boot0, "boot0.img"), "dtb": (dtb, "nac.dtb"), "p1": (p1, "p1.img")}
+    # every dump has mmcblk1boot0, only that of a NAC without NAND has mmcblk1p6 (as setup.sh tells them apart)
+    emmc_only = os.path.exists(f"{IMG}/boot0.img") or (not os.path.exists(f"{DUMP}/mtd0.part0000")
+                                                       and os.path.exists(f"{DUMP}/mmcblk1p6.part0000"))
+    del steps["nba" if emmc_only else "boot0"]
     os.makedirs(IMG, exist_ok=True)
     # two systems started at once: the second waits, then finds the images made (their .partial names are fixed)
     lock = open(f"{IMG}/build.lock", "w")
@@ -339,9 +348,10 @@ if __name__ == "__main__":
         sys.exit("build: the system images of img/ were made by an older version of the emulator, whose programs do "
                  "not read the car's coding: delete img/rootfs*.img and img/ld.so.preload, then start again")
     todo = sys.argv[1:] or [k for k, (_, f) in steps.items() if not os.path.exists(f"{IMG}/{f}")]
-    # an initramfs made with another list of modules (an older version of this file) is made again
+    # an initramfs made with another list of modules (an older version of this file) or another script is made again
     stamp = f"{IMG}/initrd.modules"
-    if "initrd" not in todo and (not os.path.exists(stamp) or open(stamp).read().split() != MODULES):
+    if "initrd" not in todo and (not os.path.exists(stamp) or open(stamp).read().split() != MODULES
+                                 or os.path.getmtime(f"{HERE}/src/initrd-init.sh") > os.path.getmtime(stamp)):
         todo.insert(0, "initrd")
     # the image of a tree that was made again since (setup.sh --mods after deleting data/rootfs-mods), or of another
     # folder of the same name, is made again: else the system would start what the image held before

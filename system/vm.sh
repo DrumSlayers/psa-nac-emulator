@@ -19,10 +19,16 @@ if [ -e "$guest/net" ]; then
 fi
 # NAC_SNAPSHOT=off keeps the guest's writes in the images (only with your own copy of this directory)
 drive() { echo "-drive if=none,id=$1,file=$2,format=raw,snapshot=${NAC_SNAPSHOT:-on} -device virtio-blk-pci,drive=$1,serial=$1"; }
+# the persistence of the car: in a NAND, or on a NAC without NAND in mmcblk1boot0 (src/initrd-init.sh reads nac.nand)
+if [ -e "$here/img/boot0.img" ]; then
+    persistence=$(drive boot0 "$here/img/boot0.img") nand=nac.nand=0
+else
+    persistence=$(drive nba "$here/img/nba.img") nand=
+fi
 exec nice -n 10 qemu-system-arm -M virt,highmem=off -cpu cortex-a15 -smp "${NAC_SMP:-8}" -m "${NAC_MEM:-2048}" -accel tcg,thread=multi $nic -no-reboot \
     -kernel "$here/img/vmlinuz" -initrd "$here/img/initrd.gz" -dtb "$here/img/nac.dtb" \
-    -append "console=ttyAMA0 loglevel=5 panic=5 net.ifnames=0 fbcon=map:9 vt.global_cursor_default=0 video=Virtual-1:1920x720 ${NAC_APPEND:-}" \
-    $(drive root "$root") $(drive emmc1 "$here/img/p1.img") $(drive emmc2 "$p2") $(drive emmc3 "$here/img/p3.img") $(drive nba "$here/img/nba.img") \
+    -append "console=ttyAMA0 loglevel=5 panic=5 net.ifnames=0 fbcon=map:9 vt.global_cursor_default=0 video=Virtual-1:1920x720 $nand ${NAC_APPEND:-}" \
+    $(drive root "$root") $(drive emmc1 "$here/img/p1.img") $(drive emmc2 "$p2") $(drive emmc3 "$here/img/p3.img") $persistence \
     -fsdev local,id=qemu,path="$guest",security_model=none,readonly=on -device virtio-9p-pci,fsdev=qemu,mount_tag=qemu \
     -fsdev local,id=out,path="$run/out",security_model=none -device virtio-9p-pci,fsdev=out,mount_tag=out \
     -device virtio-gpu-pci,xres=1920,yres=720 -device virtio-tablet-pci -device virtio-keyboard-pci \
