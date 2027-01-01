@@ -114,10 +114,12 @@ if __name__ == "__main__":
     elif a[0] == "key" and len(a) > 1:
         with socket.socket(socket.AF_UNIX) as s:
             s.connect(f"{run}/can.sock")
-            s.sendall(f"key {a[1]} down\n".encode())
-            wait_reading(s, float(a[2]) if len(a) > 2 else 0.2)
-            s.sendall(f"key {a[1]} up\n".encode())
-            wait_reading(s, 0.3)        # car.py reads the line before the socket closes
+            try:
+                s.sendall(f"key {a[1]} down\n".encode())
+                wait_reading(s, float(a[2]) if len(a) > 2 else 0.2)
+            finally:                    # Ctrl-C lets go of the key
+                s.sendall(f"key {a[1]} up\n".encode())
+                wait_reading(s, 0.3)    # car.py reads the line before the socket closes
     elif a[0] == "car" and len(a) > 1:
         fd = os.open(f"{run}/control", os.O_WRONLY | os.O_NONBLOCK)
         os.write(fd, (" ".join(a[1:]) + "\n").encode())

@@ -6,6 +6,7 @@
 """
 import os
 import shutil
+import signal
 import socket
 import struct
 import subprocess
@@ -438,6 +439,14 @@ class WholeSystem(unittest.TestCase):
                 self.lines.clear()
                 self.wait_line("tx ")                   # this client reads
         self.assertEqual([self.key() for _ in range(2)], ["05010206", "05010209"])
+
+    def test_guest_py_lets_go_of_the_key_when_interrupted(self):
+        press = subprocess.Popen([sys.executable, "-B", f"{HERE}/../system/guest.py", "-d", self.run_dir, "key", "car", "60"],
+                                 stderr=subprocess.DEVNULL)
+        self.assertEqual(self.key(), "05010200")
+        press.send_signal(signal.SIGINT)
+        self.assertEqual([self.key() for _ in range(2)], ["05010205", "05010209"])
+        press.wait(10)
 
 
 class Keys(unittest.TestCase):
