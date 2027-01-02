@@ -56,7 +56,9 @@ _RX = {
     0x236: ((821, "door_trunk", bool), (822, "door_driver", bool)),
 }
 # Fields the NAC's table does not list (the NAC does not read them): PSA-RE position.
-_RX_EXTRA = {0x128: (((2, 3, 3), "gear_ratio"), ((6, 6, 1), "seatbelt")),
+# "power": HYBRID_POWER_TRACTION, 0.5 % per bit from -50 %
+_RX_EXTRA = {0x1E7: (((4, 0, 9), "power"),),
+             0x128: (((2, 3, 3), "gear_ratio"), ((6, 6, 1), "seatbelt")),
              0x227: (((4, 3, 2), "stop_start_off"),)}          # position: signals.py
 
 FLOW_CONTROL = {0x328: 0x2DC, 0x229: 0x269, 0x0A9: 0x0E9}     # long frames (PSA-RE isotp)
@@ -612,6 +614,7 @@ class Cirocco(QWidget):
         _needle(p, 1480, 418, _rpm_angle(self._shown["rpm"]))
         if rpm is None:
             _text(p, 1480, 500, "--", 40, DIM)
+            self._power(p, 1480, 340)
         self._gauges(p, 70, 1850)
         self._top(p)
         _text(p, 960, 225, "--" if speed is None else str(round(speed)), 138, WHITE, weight=QFont.Weight.ExtraLight, face="speed")
@@ -621,6 +624,19 @@ class Cirocco(QWidget):
         if call is not None:
             self._call_card(p, QRectF(772, 420, 376, 180), call)
         _text(p, 960, 668, self._odometer(), 34, WHITE)
+
+    def _power(self, p, x, y):
+        """An electric car: the power of its motor in per cent, below 0 while it charges the battery. In the dial of
+        the engine speed, which such a car does not send; the real cluster has a dial of its own for it."""
+        power = self._v("power")
+        if self.state.get("drivetrain") != signals.ELECTRIC or power is None:
+            return
+        power = power / 2 - 50
+        color = WHITE
+        if power < 0:
+            color = BLUE
+        _text(p, x, y, "Power", 24, GREY)
+        _text(p, x, y + 44, f"{power:.0f} %", 46, color)
 
     # --- navigation view
     def _paint_navigation(self, p):

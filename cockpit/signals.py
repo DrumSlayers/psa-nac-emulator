@@ -92,8 +92,8 @@ VEHICLE = {"ignition": "run", "speed": 0.0, "rpm": 800, "gear": "P", "reverse": 
            "lights": {name: name == "drl" for name, _ in LIGHTS}, "doors": {name: False for name, _ in DOORS},
            "rear_defrost": False, "stop_start_off": False, "rear_obstacle": 0,
            "drivetrain": COMBUSTION,
-           # electric car only. recuperating: set by the bus while the speed falls
-           "charge": 70, "ev_range_km": 250, "drive_mode": "normal", "mode_b": False, "recuperating": False}
+           # electric car only. pedal: see motor_power()
+           "charge": 70, "ev_range_km": 250, "drive_mode": "normal", "mode_b": False, "pedal": 0}
 
 # An electric car: everything below was RECORDED in a Corsa-e on a short drive (2027-01-01), names from PSA-RE.
 DRIVE_MODES = {"normal": 0, "sport": 1, "eco": 3}       # CURRENT_VEHICLE_MODE
@@ -105,6 +105,14 @@ INVALID_16_BIT = 0xFFFF
 INSTANT_CONSUMPTION_FROM = 30               # km/h: below, the consumption per distance is invalid
 SPEED_MENU_FROM = 10                        # km/h: below, the menu of the stored speeds is absent
 
+# Power of the electric motor, in kW. The curve is INVENTED; on the recorded drives it is within about 20 % of what the
+# battery gives at a steady 40 to 80 km/h. The limits are rounded from the extremes of the same drives.
+MOTOR_POWER = 100
+FULL_POWER_SPEED = 180                      # km/h: where holding the speed would take MOTOR_POWER
+POWER_PER_SPEED = 2                         # kW per km/h: at low speed the torque is the limit
+RECUPERATION_POWER = 50
+RECUPERATION_PER_SPEED = 1.25               # kW per km/h
+
 # Obstacle at the middle of the rear: distance code (1 = very close) -> beep rate. Recorded in the car on 23/12;
 # the rate varies by a few units for one code (12 to 17 for 1), this is a middle value.
 REAR_BEEP = {1: 14, 2: 20, 3: 26, 4: 32, 5: 38, 6: 44}
@@ -112,17 +120,28 @@ REAR_BEEP = {1: 14, 2: 20, 3: 26, 4: 32, 5: 38, 6: 44}
 PERIODS = {0x0B6: 0.1, 0x0F6: 0.5, 0x128: 0.2, 0x036: 0.5, 0x161: 0.5, 0x221: 0.5, 0x236: 0.5, 0x227: 0.5, 0x0E1: 0.2}
 
 
+def motor_power(v):
+    """Power of the electric motor in kW, negative when it charges the battery. "pedal" says how far the driver is
+    from the pedal position that holds the speed: 0 the power grows with the square of the speed, up to 100 towards
+    the most the motor gives at this speed, down to -100 towards its strongest recuperation."""
+    speed, pedal = v["speed"], v["pedal"] / 100
+    steady = MOTOR_POWER * min(1, (speed / FULL_POWER_SPEED) ** 2)
+    if pedal < 0:
+        return steady + pedal * (steady + min(RECUPERATION_POWER, RECUPERATION_PER_SPEED * speed))
+    return steady + pedal * (min(MOTOR_POWER, POWER_PER_SPEED * speed) - steady)
+
+
 def electric_fields(v):
     """{identifier: ((byte, bit, length, value), ...)} of what an electric car says otherwise than vehicle_frames()
-    does for a combustion engine. The speed alone gives the rest: the reduction gear is fixed, and the car does not
+    does for a combustion engine. Speed and pedal give the rest: the reduction gear is fixed, and the car does not
     tell the NAC the speed of its motor (RPM stays invalid)."""
-    speed, reverse = v["speed"], bool(v["reverse"])
+    speed, reverse, power = v["speed"], bool(v["reverse"]), motor_power(v)
     if not speed:
         direction, motor = 0, MOTOR_IDLE
     elif reverse:
         direction, motor = 2, MOTOR_RECUPERATING        # recorded so: a torque against the forward direction
     else:
-        direction, motor = 1, MOTOR_RECUPERATING if v["recuperating"] else MOTOR_DRIVING
+        direction, motor = 1, MOTOR_RECUPERATING if power < 0 else MOTOR_DRIVING
     position = GEAR_B if v["mode_b"] else GEARS[v["gear"]][0]
     return {
         0x0B6: ((1, 7, 16, INVALID_16_BIT),),
@@ -130,6 +149,8 @@ def electric_fields(v):
         0x128: ((2, 7, 4, position), (6, 7, 1, 0)),
         0x036: ((1, 7, 2, direction),),
         0x161: ((3, 7, 8, NO_TEMPERATURE), (4, 7, 8, 0)),
+        # HYBRID_POWER_TRACTION: 0.5 % per bit from -50 %, place and scale of PSA-RE. The NAC does not read it
+        0x1E7: ((4, 0, 9, (100 * power / MOTOR_POWER + 50) * 2),),
         0x221: ((2, 7, 16, 0 if speed > INSTANT_CONSUMPTION_FROM else INVALID_16_BIT), (4, 7, 16, INVALID_16_BIT)),
         0x268: ((8, 7, 4, DRIVE_MODES[v["drive_mode"]]),),
         0x31A: ((1, 7, 9, v["ev_range_km"]),),

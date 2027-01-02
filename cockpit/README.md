@@ -23,7 +23,7 @@ Closing the window, Ctrl-C or SIGTERM stops everything the cockpit started.
 
 ## The Vehicle panel of an electric car
 
-With the powertrain Electric (Coding page below, or `--car electric`, `--car corsa-e`), the Vehicle panel has the instruments of an electric car: gears P, R, N and D, a button B next to them for the stronger recuperation (only in D), the drive modes Normal, Sport and Eco, and the charge of the traction battery. Engine speed, fuel, coolant and oil are gone. What the car then sends was recorded in a real Corsa-e; the speed alone gives the rest:
+With the powertrain Electric (Coding page below, or `--car electric`, `--car corsa-e`), the Vehicle panel has the instruments of an electric car: gears P, R, N and D, a button B next to them for the stronger recuperation (only in D), the drive modes Normal, Sport and Eco, the charge of the traction battery and the slider "Pedal Emulation". Engine speed, fuel, coolant and oil are gone. What the car then sends was recorded in a real Corsa-e; speed and pedal give the rest:
 
 | Signal | Value |
 |---|---|
@@ -31,11 +31,14 @@ With the powertrain Electric (Coding page below, or `--car electric`, `--car cor
 | `CURRENT_VEHICLE_MODE` (`0x268`) | 0 Normal, 1 Sport, 3 Eco |
 | `BATTERY_STATUS` (`0x3E0`), `ZEV_RANGE_DISPLAY` (`0x31A`) | charge in per cent, range in km |
 | `VEHICLE_DIRECTION` (`0x036`) | 0 at standstill, 1 forwards, 2 backwards |
-| `FRONT_ELECTRIC_MOTOR_STATUS` (`0x3E1`) | 0 at standstill, 1 driving, 2 while the speed falls (recuperation) and in reverse |
+| `FRONT_ELECTRIC_MOTOR_STATUS` (`0x3E1`) | 0 at standstill, 1 driving, 2 while it recuperates and in reverse: the colour of the wheels on the NAC's energy page |
+| `HYBRID_POWER_TRACTION` (`0x1E7`) | power of the motor, from -50 to 100 %. Not read by the NAC; our cluster shows it in the dial of the engine speed. Place and scale of PSA-RE, not confirmed by a recording |
 | `TRIP_INSTANT_FUEL_CONSUMPTION` (`0x221`) | 0 above 30 km/h, invalid below |
 | `XVV_SPEED_MENU_PRESENCE` (`0x361`) | 1 above 10 km/h |
 | `RPM` (`0x0B6`), `AUTONOMY` (`0x221`) | invalid: the car does not tell the NAC the speed of its motor |
 | coolant (`0x0F6`) and oil temperature (`0x161`), fuel level (`0x161`) | constant |
+
+**Pedal Emulation** changes the power of the motor, never the speed. At 0, the power is the one that holds the speed: it grows with its square, up to 100 kW at 180 km/h. To the right there is more, up to all the motor gives at this speed; to the left less, and further left recuperation, up to 50 kW. At 120 km/h, half way to the left is where driving turns into recuperation; the slower the car, the nearer to 0 that point is. The button "0" puts the slider back. The curve is invented (`motor_power` in `signals.py`), its order of magnitude that of recorded drives.
 
 The panel follows the key `drivetrain` of the car's state, not the Coding page: `bus.set_vehicle(drivetrain="electric")` switches it from anywhere. Today only the choice of the car does (`Bus.choose_car`).
 

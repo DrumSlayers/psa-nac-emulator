@@ -538,11 +538,31 @@ class Electric(unittest.TestCase):
         self.assertEqual(self.sent(*sids), (0, 0xFFFF, 0, 0, 0xFFFF, 0))
         self.bus.set_vehicle(gear="D", speed=50)
         self.assertEqual(self.sent(*sids), (5000, 0xFFFF, 1, 1, 0, 1))
-        self.bus.set_vehicle(speed=20)                              # slows down: recuperates, until the speed is steady
+        self.bus.set_vehicle(speed=20, pedal=-60)
         self.assertEqual(self.sent(*sids), (2000, 0xFFFF, 1, 2, 0xFFFF, 1))
-        self.assertTrue(wait_until(lambda: self.sent(819) == (1,), 3))
         self.bus.set_vehicle(gear="R", speed=5)
         self.assertEqual(self.sent(*sids), (500, 0xFFFF, 2, 2, 0xFFFF, 0))
+
+    def test_the_power_follows_speed_and_pedal(self):
+        power = lambda speed, pedal: signals.motor_power({"speed": speed, "pedal": pedal})
+        self.assertEqual([power(speed, 0) for speed in (0, 90, 180, 260)], [0, 25, 100, 100])
+        self.assertTrue(0 < power(120, -25) < power(120, 0) < power(120, 25))       # less, but still driving
+        self.assertEqual([power(120, pedal) for pedal in (-100, 100)], [-50, 100])
+        self.assertEqual([power(0, pedal) for pedal in (-100, 100)], [0, 0])
+        for speed in range(0, 261, 20):
+            curve = [power(speed, pedal) for pedal in range(-100, 101, 10)]
+            self.assertEqual(curve, sorted(curve))
+
+    def test_the_pedal_slider(self):
+        self.bus.choose_car("electric")
+        self.bus.set_vehicle(gear="D", speed=90)
+        slider = self.panel.sliders["pedal"][0]
+        sent = lambda: (*self.sent(819), signals.get(self.bus.sim.vehicle.frames[0x1E7], 4, 0, 9) / 2 - 50)
+        self.assertEqual((slider.value(), sent(), self.panel.power.text()), (0, (1, 25), "25 kW"))
+        slider.setValue(-100)
+        self.assertEqual((sent(), self.panel.power.text()), ((2, -50), "-50 kW, recuperation"))
+        slider.setValue(100)
+        self.assertEqual((sent(), self.bus.vehicle["speed"]), ((1, 100), 90))
 
     def test_the_controls_of_the_panel(self):
         self.bus.choose_car("electric")
@@ -564,7 +584,7 @@ class Electric(unittest.TestCase):
         self.bus.choose_car("")
         before = {can_id: bytes(data) for can_id, data in self.bus.sim.vehicle.frames.items()}
         self.bus.choose_car("electric")
-        self.bus.set_vehicle(gear="D", mode_b=True, drive_mode="sport", speed=80, charge=12)
+        self.bus.set_vehicle(gear="D", mode_b=True, drive_mode="sport", speed=80, charge=12, pedal=40)
         self.bus.set_vehicle(gear="P", speed=0)
         self.bus.choose_car("")
         after = {can_id: bytes(data) for can_id, data in self.bus.sim.vehicle.frames.items()}

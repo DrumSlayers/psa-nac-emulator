@@ -168,9 +168,6 @@ class Bus(QObject):
         self._notifier.activated.connect(self._io)
         self._timer = QTimer(self, interval=20, timeout=self._tick)
         self._timer.start()
-        # the speed of an electric car has stopped falling
-        self._steady = QTimer(self, singleShot=True, interval=1000,
-                              timeout=lambda: self.set_vehicle(recuperating=False))
 
     # ------------------------------------------------------------------ frames
 
@@ -322,14 +319,10 @@ class Bus(QObject):
             v["gear"] = v["gear"][0]             # D4 is D
         if not electric or v["gear"] != "D":
             v["mode_b"] = False
-        if "speed" in kw:
-            v["recuperating"] = electric and v["speed"] < self._v["speed"]
         if self._v["drivetrain"] == signals.ELECTRIC and not electric:
             self._leave_electric()
         self._instruments(v)
         self._v = v
-        if "speed" in kw and v["recuperating"]:
-            self._steady.start()
         if "rear_defrost" in kw:
             self.sim.vehicle.touch(0x350)
         self.publish()
@@ -374,7 +367,6 @@ class Bus(QObject):
 
     def close(self):
         self._timer.stop()
-        self._steady.stop()
         self._notifier.setEnabled(False)
         for conn in list(self.sim.peers):
             self.sim.drop(conn)
