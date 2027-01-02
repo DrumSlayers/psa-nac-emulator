@@ -2,6 +2,12 @@
 
 Versions follow [semantic versioning](https://semver.org); the number is in the file `VERSION` and `./nac-emu version` prints it. Before 1.0.0, commands, file names and the dump's format may still change between minor versions.
 
+## Unreleased
+
+- **The cockpit's Vehicle panel for an electric car**: with the powertrain Electric, it has the gears P, R, N, D with a button B, the drive modes Normal, Sport and Eco and the charge of the battery, in place of engine speed, fuel, coolant and oil. The slider "Pedal Emulation" takes the power of the motor from recuperation to full at any speed. What the simulated car sends then follows a recording of a real Corsa-e (cockpit/README.md).
+- **The consumption history of an electric car**: the tab next to the energy flows was empty. The simulated car now keeps the history as the real one does, from the speed and the pedal of the Vehicle panel, and its buttons + and - work (cockpit/README.md).
+- **The wheels turn on the energy page** of an electric or hybrid car. The program draws them in a way that only the car's graphics driver accepts; `hmi/src/sprites.c` makes up for it. It is built at the next start, without a new setup.
+
 ## 0.2.0 (2027-01-02)
 
 The simulated car follows the rules of the real vehicle microcontroller, a NAC without NAND can be dumped and set up, and the NAC can be put in another car. A minor version and not a patch: a mod that worked here only because the emulator let everything through stops working.

@@ -26,7 +26,9 @@ from PySide6.QtWidgets import QApplication  # noqa: E402
 
 import screens  # noqa: E402
 import car_chooser  # noqa: E402
+import consumption  # noqa: E402
 import nac_music  # noqa: E402
+import panels  # noqa: E402
 import signals  # noqa: E402
 from bus import Bus  # noqa: E402
 import vuc  # noqa: E402  (../car, on the path since bus)
@@ -489,6 +491,140 @@ class CarChoice(unittest.TestCase):
             self.assertEqual((car_chooser.models.kept(factory.run), os.environ["NAC_CAR"]), ("", "dump"))
             again.close()
             bus.close()
+
+
+class Electric(unittest.TestCase):
+    """The instruments of an electric car, values as recorded in a Corsa-e."""
+    COMBUSTION_ROWS, ELECTRIC_ROWS = (panels.VehiclePanel.ROWS[d] for d in (signals.COMBUSTION, signals.ELECTRIC))
+
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        self.bus = Bus(Path(self.folder.name) / "car")
+        self.panel = panels.VehiclePanel(self.bus)
+
+    def tearDown(self):
+        self.bus.close()
+        self.panel.deleteLater()
+        self.folder.cleanup()
+
+    def sent(self, *sids):
+        return tuple(self.bus.sim.vehicle.value(sid) for sid in sids)
+
+    def shown(self):
+        return {key for key in self.COMBUSTION_ROWS + self.ELECTRIC_ROWS
+                if self.panel.form.isRowVisible(self.panel.rows[key])}
+
+    def gears(self):
+        combo = self.panel.combos["gear"]
+        return tuple(combo.itemData(i) for i in range(combo.count()))
+
+    def test_the_panel_follows_the_drivetrain_whoever_sets_it(self):
+        self.assertEqual((self.shown(), self.gears()), (set(self.COMBUSTION_ROWS), tuple(signals.GEARS)))
+        for electric, back in ((lambda: self.bus.choose_car("electric"), lambda: self.bus.choose_car("")),
+                               (lambda: self.bus.set_vehicle(drivetrain="electric"),
+                                lambda: self.bus.set_vehicle(drivetrain="combustion"))):
+            self.bus.set_vehicle(gear="D4")
+            electric()
+            self.assertEqual((self.shown(), self.gears()), (set(self.ELECTRIC_ROWS), ("P", "R", "N", "D")))
+            self.assertFalse(self.panel.mode_b.isHidden())
+            self.assertEqual(self.bus.vehicle["gear"], "D")
+            back()
+            self.assertEqual((self.shown(), self.gears()), (set(self.COMBUSTION_ROWS), tuple(signals.GEARS)))
+            self.assertTrue(self.panel.mode_b.isHidden())
+
+    def test_the_speed_gives_the_rest(self):
+        self.bus.choose_car("electric")
+        # speed, rpm, direction, motor, instant consumption, menu of the stored speeds
+        sids = (368, 366, 470, 819, 754, 542)
+        self.assertEqual(self.sent(*sids), (0, 0xFFFF, 0, 0, 0xFFFF, 0))
+        self.bus.set_vehicle(gear="D", speed=50)
+        self.assertEqual(self.sent(*sids), (5000, 0xFFFF, 1, 1, 0, 1))
+        self.bus.set_vehicle(speed=20, pedal=-60)
+        self.assertEqual(self.sent(*sids), (2000, 0xFFFF, 1, 2, 0xFFFF, 1))
+        self.bus.set_vehicle(gear="R", speed=5)
+        self.assertEqual(self.sent(*sids), (500, 0xFFFF, 2, 2, 0xFFFF, 0))
+
+    def test_the_power_follows_speed_and_pedal(self):
+        power = lambda speed, pedal: signals.motor_power({"speed": speed, "pedal": pedal})
+        self.assertEqual([power(speed, 0) for speed in (0, 90, 180, 260)], [0, 25, 100, 100])
+        self.assertTrue(0 < power(120, -25) < power(120, 0) < power(120, 25))       # less, but still driving
+        self.assertEqual([power(120, pedal) for pedal in (-100, 100)], [-50, 100])
+        self.assertEqual([power(0, pedal) for pedal in (-100, 100)], [0, 0])
+        for speed in range(0, 261, 20):
+            curve = [power(speed, pedal) for pedal in range(-100, 101, 10)]
+            self.assertEqual(curve, sorted(curve))
+
+    def test_the_pedal_slider(self):
+        self.bus.choose_car("electric")
+        self.bus.set_vehicle(gear="D", speed=90)
+        slider = self.panel.sliders["pedal"][0]
+        sent = lambda: (*self.sent(819), signals.get(self.bus.sim.vehicle.frames[0x1E7], 4, 0, 9) / 2 - 50)
+        self.assertEqual((slider.value(), sent(), self.panel.power.text()), (0, (1, 25), "25 kW"))
+        slider.setValue(-100)
+        self.assertEqual((sent(), self.panel.power.text()), ((2, -50), "-50 kW, recuperation"))
+        slider.setValue(100)
+        self.assertEqual((sent(), self.bus.vehicle["speed"]), ((1, 100), 90))
+
+    def test_the_consumption_history(self):
+        history = consumption.ConsumptionHistory()
+        bars = lambda: [value for *_, value in history.fields()[0x39A][:6]]
+        back = lambda: [value for *_, value in history.fields()[0x320][:6]]
+        average = lambda: history.fields()[0x39A][6][3]
+        before = bars(), back()
+        history.drive(299, 60, 12)                                  # 20 kWh/100 km
+        self.assertEqual(((bars(), back()), average()), (before, 200))
+        history.drive(1, 60, 12)                                    # five minutes: a bar, the others move on
+        self.assertEqual((bars(), back()), ([20, *before[0][:5]], [0, *before[1][:5]]))
+        history.drive(200, 60, 18)
+        history.drive(100, 60, -6)                                  # 20 drawn, 3 of it back: 17
+        self.assertEqual((bars()[0], back()[0]), (17, 3))
+        history.drive(300, 0, 0)
+        self.assertEqual((bars()[0], back()[0]), (63, 0))           # stood still: no bar
+        history.drive(300, 150, 100)
+        self.assertEqual(bars()[0], 50)                             # the most the car can say
+        history.length = 1                                          # its own bars: two of ten minutes
+        self.assertEqual(bars()[2:], [value for value, _ in consumption.FIRST_BARS[1][:4]])
+
+    def test_the_nac_chooses_the_length_of_the_bars(self):
+        ask = lambda length: self.bus.from_nac(0x329, signals.frame(8, (4, 2, 2, length)))
+        self.bus.choose_car("")
+        before = bytes(self.bus.sim.vehicle.frames[0x320])
+        ask(2)                                                      # a combustion car has no such history
+        self.assertEqual(bytes(self.bus.sim.vehicle.frames[0x320]), before)
+        self.bus.choose_car("corsa-e")
+        for length in (0, 1, 2):
+            ask(length)
+            newest, recuperated = consumption.FIRST_BARS[length][0]
+            self.assertEqual(self.sent(906, 898, 911), (length, newest, recuperated))
+
+    def test_the_controls_of_the_panel(self):
+        self.bus.choose_car("electric")
+        self.assertFalse(self.panel.mode_b.isEnabled())             # in P
+        self.panel.combos["gear"].setCurrentText("D")
+        self.panel.mode_b.click()
+        self.assertEqual(self.sent(439), (15,))
+        self.panel.combos["gear"].setCurrentText("N")               # leaves mode B too
+        self.assertEqual((self.sent(439), self.panel.mode_b.isChecked()), ((2,), False))
+        for text, mode in (("Sport", 1), ("Eco", 3), ("Normal", 0)):
+            self.panel.combos["drive_mode"].setCurrentText(text)
+            self.assertEqual(self.sent(838), (mode,))
+        self.panel.sliders["charge"][0].setValue(48)
+        self.panel.sliders["ev_range_km"][0].setValue(63)
+        # charge, range, selector of the modes, fuel, low fuel, coolant, oil
+        self.assertEqual(self.sent(744, 346, 897, 487, 447, 403, 486), (48, 63, 5, 0, 0, 0x3C, 0x3C))
+
+    def test_nothing_electric_stays_behind(self):
+        self.bus.choose_car("")
+        before = {can_id: bytes(data) for can_id, data in self.bus.sim.vehicle.frames.items()}
+        self.bus.choose_car("electric")
+        self.bus.set_vehicle(gear="D", mode_b=True, drive_mode="sport", speed=80, charge=12, pedal=40)
+        self.bus.set_vehicle(gear="P", speed=0)
+        self.bus.choose_car("")
+        after = {can_id: bytes(data) for can_id, data in self.bus.sim.vehicle.frames.items()}
+        after[0x276] = before[0x276]                                # the clock
+        self.assertEqual(after, before)
+        self.bus.choose_car("508-pse")                              # a hybrid keeps its battery and its engine
+        self.assertEqual((self.sent(744), self.sent(366)), ((70,), (signals.VEHICLE["rpm"] * 8,)))
 
 
 class Lvds(unittest.TestCase):

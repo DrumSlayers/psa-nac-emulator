@@ -21,6 +21,29 @@ Closing the window, Ctrl-C or SIGTERM stops everything the cockpit started.
 - **NAC screen**, 1920x720, with the controls of the dashboard around it: hazard lights, knob, piano keys, touch keys, steering wheel keys. A greyed key says why in its tooltip.
 - **Panels**: Bus (frames, signals, recording, manual sending, and "VuC filter": Strict, as the real NAC behaves, or [Permissive](../car/README.md#permissive-mode)), Vehicle, BSI (the car's computers, below), Android Auto (plug and unplug the virtual phone), Logs (and the console of the whole system).
 
+## The Vehicle panel of an electric car
+
+With the powertrain Electric (Coding page below, or `--car electric`, `--car corsa-e`), the Vehicle panel has the instruments of an electric car: gears P, R, N and D, a button B next to them for the stronger recuperation (only in D), the drive modes Normal, Sport and Eco, the charge of the traction battery and the slider "Pedal Emulation". Engine speed, fuel, coolant and oil are gone. What the car then sends was recorded in a real Corsa-e; speed and pedal give the rest:
+
+| Signal | Value |
+|---|---|
+| `GEAR_POSITION_TO_DISPLAY` (`0x128`) | 0 P, 1 R, 2 N, 3 D, 15 B |
+| `CURRENT_VEHICLE_MODE` (`0x268`) | 0 Normal, 1 Sport, 3 Eco |
+| `BATTERY_STATUS` (`0x3E0`), `ZEV_RANGE_DISPLAY` (`0x31A`) | charge in per cent, range in km |
+| `VEHICLE_DIRECTION` (`0x036`) | 0 at standstill, 1 forwards, 2 backwards |
+| `FRONT_ELECTRIC_MOTOR_STATUS` (`0x3E1`) | 0 at standstill, 1 driving, 2 while it recuperates and in reverse: the colour of the wheels on the NAC's energy page |
+| `HYBRID_POWER_TRACTION` (`0x1E7`) | power of the motor, from -50 to 100 %. Not read by the NAC; our cluster shows it in the dial of the engine speed. Place and scale of PSA-RE, not confirmed by a recording |
+| `TRIP_INSTANT_FUEL_CONSUMPTION` (`0x221`) | 0 above 30 km/h, invalid below |
+| `XVV_SPEED_MENU_PRESENCE` (`0x361`) | 1 above 10 km/h |
+| `RPM` (`0x0B6`), `AUTONOMY` (`0x221`) | invalid: the car does not tell the NAC the speed of its motor |
+| coolant (`0x0F6`) and oil temperature (`0x161`), fuel level (`0x161`) | constant |
+
+**Pedal Emulation** changes the power of the motor, never the speed. At 0, the power is the one that holds the speed: it grows with its square, up to 100 kW at 180 km/h. To the right there is more, up to all the motor gives at this speed; to the left less, and further left recuperation, up to 50 kW. At 120 km/h, half way to the left is where driving turns into recuperation; the slower the car, the nearer to 0 that point is. The button "0" puts the slider back. The curve is invented (`motor_power` in `signals.py`), its order of magnitude that of recorded drives.
+
+**Consumption history**: the bars next to the energy flows are not kept by the NAC but sent by the car, and so they are here (`consumption.py`). Speed and motor power fill them as long as the ignition is on: a new bar every 5, 10 or 30 minutes of real time, the newest on the left, green for the consumption, blue for what recuperation gave back. The buttons + and - of the page ask the car for the other lengths, each with its own history. It starts with invented bars. The average on the left comes after 400 m. Only the motor consumes here, so a bar without any distance is missing.
+
+The panel follows the key `drivetrain` of the car's state, not the Coding page: `bus.set_vehicle(drivetrain="electric")` switches it from anywhere. Today only the choice of the car does (`Bus.choose_car`).
+
 ## The BSI panel: the car as the NAC sees it
 
 Six pages over the simulated car of [`../car`](../car/README.md), which sends every frame the NAC receives:
@@ -64,7 +87,7 @@ Cluster: code `14` (Android Auto, stock), **cover only**, as seen in the car; co
 
 ## Files
 
-`cockpit.py` window · `bus.py` car and routing (the commands of [`../car/README.md`](../car/README.md), plus the toggles `recirc`, `rear_defrost` and `stop_start`) · `signals.py` CAN coding · `screens.py` the machines · `front_panel.py` controls · `panels.py` panels · `relay.py` takes the place of `bsi.py` in each NAC · `cirocco.py` cluster (notes: `cirocco-notes.md`; it reads typefaces of the car (`PAULETTEcondensed*` for figures, its thin form for the large speed, `PeugeotRegular*` for words) from `../data/rootfs/usr/lib/fonts` when the dump has it) · `nac_music.py` music · `keys.py` keys · `bench-chain.sh` climate daemon of the bench (`50_AA_Climate`, not published: [NAC_FEATURES](../README.md#optional-features-nac_features)).
+`cockpit.py` window · `bus.py` car and routing (the commands of [`../car/README.md`](../car/README.md), plus the toggles `recirc`, `rear_defrost` and `stop_start`) · `signals.py` CAN coding · `consumption.py` consumption history of an electric car · `screens.py` the machines · `front_panel.py` controls · `panels.py` panels · `relay.py` takes the place of `bsi.py` in each NAC · `cirocco.py` cluster (notes: `cirocco-notes.md`; it reads typefaces of the car (`PAULETTEcondensed*` for figures, its thin form for the large speed, `PeugeotRegular*` for words) from `../data/rootfs/usr/lib/fonts` when the dump has it) · `nac_music.py` music · `keys.py` keys · `bench-chain.sh` climate daemon of the bench (`50_AA_Climate`, not published: [NAC_FEATURES](../README.md#optional-features-nac_features)).
 Logs and recordings: `run/`.
 
 `can-table.txt` and `usdt-table.txt` list where each signal sits in the CAN frames the NAC exchanges with the car: interface facts read from `SensorFramework` (firmware 44.07.33.32), with signal names from the [PSA-RE](https://github.com/prototux/PSA-RE) project. Another firmware may differ.

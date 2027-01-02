@@ -30,7 +30,7 @@ The factory screens keep the choice in their run directory (`car-choice.txt`), a
 | | `BTEL_DAT_DG_HY_MTH_000_1`, `BTEL_DAT_DG_BEV_000_1` | combustion engine, battery electric |
 | | `BTEL_DAT_DG_HY_MELAR_000_1`, `BTEL_ELECTRICAL_MOTOR_000_1` | rear electric motor; an electric motor |
 
-And one signal of the simulated car (unless the car has a recorded state, below), for a car with a traction battery: the charge, `BATTERY_STATUS` of frame `0x3E0`, at 70 (per cent, drawn on the energy page). No other CAN signal was found to be needed to tell the car; the VIN frames keep the profile's.
+And one signal of the simulated car (unless the car has a recorded state, below), for a car with a traction battery: the charge, `BATTERY_STATUS` of frame `0x3E0`, at 70 (per cent, drawn on the energy page). In the cockpit, `electric` also gives the simulated car the [instruments of an electric car](../cockpit/README.md#the-vehicle-panel-of-an-electric-car). No other CAN signal was found to be needed to tell the car; the VIN frames keep the profile's.
 
 The Android Auto bench tells the phone the chosen make and model.
 

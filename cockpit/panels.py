@@ -363,10 +363,18 @@ class BusPanel(QWidget):
 # --------------------------------------------------------------------------- Vehicle
 
 class VehiclePanel(QWidget):
-    SLIDERS = (("speed", "Speed", 0, 260, "km/h"), ("rpm", "Engine speed", 0, 6500, "rpm"),
-               ("fuel", "Fuel", 0, 100, "%"), ("coolant", "Coolant", -30, 130, "°C"),
+    """The instruments of the simulated car. Which ones it has depends on the "drivetrain" of its state
+    (bus.set_vehicle), not on the choice of the car on the Coding page."""
+    SLIDERS = (("speed", "Speed", 0, 260, "km/h"), ("pedal", "Pedal Emulation", -100, 100, "%"),
+               ("rpm", "Engine speed", 0, 6500, "rpm"), ("fuel", "Fuel", 0, 100, "%"),
+               ("charge", "Charge", 0, 100, "%"), ("coolant", "Coolant", -30, 130, "°C"),
                ("oil_temp", "Oil", -30, 150, "°C"), ("ext_temp", "Outside temp.", -30, 50, "°C"),
-               ("range_km", "Range", 0, 1500, "km"), ("brightness", "Brightness", 0, 15, ""))
+               ("range_km", "Range", 0, 1500, "km"), ("ev_range_km", "Range", 0, 500, "km"),
+               ("brightness", "Brightness", 0, 15, ""))
+    # rows shown with one drivetrain only; the others always
+    ROWS = {signals.COMBUSTION: ("rpm", "fuel", "coolant", "oil_temp", "range_km"),
+            signals.ELECTRIC: ("drive_mode", "pedal", "power", "charge", "ev_range_km")}
+    GEARS = {signals.COMBUSTION: tuple(signals.GEARS), signals.ELECTRIC: signals.ELECTRIC_GEARS}
 
     def __init__(self, bus):
         super().__init__()
@@ -379,13 +387,16 @@ class VehiclePanel(QWidget):
         outer.addWidget(area)
         root = QVBoxLayout(inner)
         root.addWidget(note("Simulated car. Each setting leaves in CAN frames (0B6, 0F6, 128, 036, 161, 221, 236, "
-                            "227) at the positions of can-table.txt; scales DEDUCED from PSA-RE. "
-                            "Starting values invented."))
-        form = QFormLayout()
+                            "227; electric car: also 1E7, 268, 31A, 361, 3A3, 3E0, 3E1) at the positions of can-table.txt; "
+                            "scales DEDUCED from PSA-RE. Starting values invented."))
+        self.form = form = QFormLayout()
+        self.rows, self.drivetrain = {}, None         # key -> field of its row; the drivetrain shown
         root.addLayout(form)
         for key, label, choices in (("ignition", "Ignition", (("off", "Off"), ("on", "On"),
                                                               ("start", "Starter"), ("run", "Engine running"))),
-                                    ("gear", "Gear", tuple((g, g) for g in signals.GEARS)),
+                                    ("gear", "Gear", ()),                  # show_drivetrain()
+                                    ("drive_mode", "Drive mode", (("normal", "Normal"), ("sport", "Sport"),
+                                                                  ("eco", "Eco"))),
                                     ("rear_obstacle", "Rear obstacle",
                                      ((0, "None"), (6, "6, far"), (5, "5"), (4, "4"), (3, "3"), (2, "2"),
                                       (1, "1, very close")))):
@@ -393,8 +404,18 @@ class VehiclePanel(QWidget):
             for value, text in choices:
                 combo.addItem(text, value)
             combo.currentIndexChanged.connect(lambda _, k=key, c=combo: self.change(k, c.currentData()))
-            self.combos[key] = combo
-            form.addRow(label, combo)
+            self.combos[key] = field = combo
+            if key == "gear":
+                self.mode_b = QPushButton("B", checkable=True)
+                self.mode_b.setToolTip("Mode B, stronger recuperation: only in D, shown as gear B (0x128)")
+                self.mode_b.clicked.connect(lambda on: self.change("mode_b", on))
+                combo.setSizeAdjustPolicy(QComboBox.AdjustToContents)
+                field = QWidget()
+                box = row(combo, self.mode_b, stretch=True)
+                box.setContentsMargins(0, 0, 0, 0)
+                field.setLayout(box)
+            self.rows[key] = field
+            form.addRow(label, field)
         for key, label, low, high, unit in self.SLIDERS:
             slider, value = QSlider(Qt.Horizontal, minimum=low, maximum=high), QLabel()
             value.setMinimumWidth(80)
@@ -405,7 +426,14 @@ class VehiclePanel(QWidget):
             box = row(slider, value)
             box.setContentsMargins(0, 0, 0, 0)
             line.setLayout(box)
+            self.rows[key] = line
             form.addRow(label, line)
+            if key == "pedal":
+                slider.setToolTip("0: the power that holds the speed. Left: less, then recuperation. Right: more. "
+                                  "The speed stays as it is")
+                box.addWidget(button("0", lambda: self.change("pedal", 0), "Back to the power that holds the speed"))
+                self.rows["power"] = self.power = QLabel()
+                form.addRow("Motor power", self.power)
         self.odometer = QDoubleSpinBox(maximum=999999, decimals=1, suffix=" km")
         self.odometer.valueChanged.connect(lambda v: self.change("odometer", v))
         form.addRow("Odometer", self.odometer)
@@ -448,14 +476,34 @@ class VehiclePanel(QWidget):
             value = {part: value}
         self.bus.set_vehicle(**{key: value})
 
+    def show_drivetrain(self, drivetrain):
+        """The rows and the gears of this drivetrain."""
+        self.drivetrain = drivetrain
+        for owner, keys in self.ROWS.items():
+            for key in keys:
+                self.form.setRowVisible(self.rows[key], owner == drivetrain)
+        self.mode_b.setVisible(drivetrain == signals.ELECTRIC)
+        self.combos["gear"].clear()
+        for gear in self.GEARS[drivetrain]:
+            self.combos["gear"].addItem(gear, gear)
+
     def load(self, v):
         self.loading = True
+        if v["drivetrain"] != self.drivetrain:
+            self.show_drivetrain(v["drivetrain"])
+        self.mode_b.setEnabled(v["gear"] == "D")
+        self.mode_b.setChecked(v["mode_b"])
         for key, combo in self.combos.items():
             combo.setCurrentIndex(combo.findData(v[key]))
         for key, (slider, label, unit) in self.sliders.items():
             if not slider.isSliderDown():
                 slider.setValue(int(round(v[key])))
             label.setText(f"{slider.value()} {unit}")
+        power = round(signals.motor_power(v))
+        text = f"{power} kW"
+        if power < 0:
+            text += ", recuperation"
+        self.power.setText(text)
         if not self.odometer.hasFocus():
             self.odometer.setValue(v["odometer"])
         for key, box in self.boxes.items():

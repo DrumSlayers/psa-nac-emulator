@@ -175,14 +175,20 @@ def graphics_card(path):
     return True, name
 
 
+def built(name, *options):
+    """build/NAME.so of src/NAME.c, built when its source changed"""
+    lib, source = f"{BUILD}/{name}.so", f"{HERE}/src/{os.path.basename(name).removeprefix('lib')}.c"
+    if not os.path.exists(lib) or os.path.getmtime(lib) < os.path.getmtime(source):
+        subprocess.run([f"{HERE}/../tools/zig", "cc", *options, "-O2", "-shared", "-fPIC", "-o", lib, source, "-ldl"],
+                       check=True)
+    return lib
+
+
 def virgl_caps():
-    """The preload of the PC's graphics server (a library of the PC, not of the NAC), built when its source changed."""
+    """The preload of the PC's graphics server (a library of the PC, not of the NAC)."""
     if not shutil.which("virgl_test_server"):
         sys.exit("--gpu needs virgl_test_server, which comes with virglrenderer (Debian: package virgl-server)")
-    lib, source = f"{BUILD}/libvirglcaps.so", f"{HERE}/src/virglcaps.c"
-    if not os.path.exists(lib) or os.path.getmtime(lib) < os.path.getmtime(source):
-        subprocess.run([f"{HERE}/../tools/zig", "cc", "-O2", "-shared", "-fPIC", "-o", lib, source, "-ldl"], check=True)
-    return lib
+    return built("libvirglcaps")
 
 
 def inside(holder, argv, env=ENV):
@@ -197,6 +203,8 @@ def program(holder, name, unit, preloads=()):
     env = {**ENV, "QML2_IMPORT_PATH": "/usr/lib/qt5/qml/Wave1"} if name in WAVE1 else dict(ENV)
     if name in ("master", "settings"):
         env.update(LUC_UNIT=unit, LD_PRELOAD=f"/run/lib/libluc.so {env['LD_PRELOAD']}")
+    if name == "drive":
+        env["LD_PRELOAD"] = f"/run/lib/libsprites.so {env['LD_PRELOAD']}"
     for target, lib in preloads:
         if target in (None, name):
             env["LD_PRELOAD"] = f"{lib} {env['LD_PRELOAD']}"
@@ -430,6 +438,7 @@ class Factory:
                                       {"DBUS_SYSTEM_BUS_ADDRESS": ENV["DBUS_SYSTEM_BUS_ADDRESS"]}))
         for number, command in enumerate(commands, 1):
             self.spawn(f"run-{number}", inside(holder, command.split()))
+        built("lib/libsprites", "-target", "arm-linux-gnueabihf.2.18", "-mcpu=cortex_a9", "-s", "-Wl,-z,lazy")
         first, unit = PAGES[page]
         later = [name for name in programs if name in LATER and name != first]
         for name in [name for name in programs if name not in later]:

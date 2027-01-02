@@ -20,11 +20,13 @@ from types import SimpleNamespace
 
 from PySide6.QtCore import QObject, QSocketNotifier, QTimer, Signal, Slot
 
+import consumption
 import signals
 
 sys.dont_write_bytecode = True                  # nothing is written in car/
 sys.path.insert(0, str(signals.EMU / "car"))
 import bsi  # noqa: E402
+import models  # noqa: E402
 import vuc  # noqa: E402
 
 CLIMATE = ("temp_l", "temp_r", "centre", "fan", "ac", "dir", "recirc")
@@ -160,6 +162,7 @@ class Bus(QObject):
         self._v = {k: dict(v) if isinstance(v, dict) else v for k, v in signals.VEHICLE.items()}
         self._published = None
         self._held_only = set()                  # frames that only exist because they are forced
+        self._history = consumption.ConsumptionHistory()        # of an electric car
         self.sim = _SimCar(self, self.socket_path)
         self._instruments(self._v)
         self.sim.vehicle.period.update(signals.PERIODS)
@@ -167,6 +170,9 @@ class Bus(QObject):
         self._notifier.activated.connect(self._io)
         self._timer = QTimer(self, interval=20, timeout=self._tick)
         self._timer.start()
+        self._driven_at = time.monotonic()
+        self._driving = QTimer(self, interval=1000, timeout=self._drive)
+        self._driving.start()
 
     # ------------------------------------------------------------------ frames
 
@@ -176,6 +182,9 @@ class Bus(QObject):
 
     def from_nac(self, can_id, data):
         self._emit("tx", can_id, data, NAC)
+        if can_id == consumption.REQUEST:
+            self._history.request(data)
+            self._show_history()
 
     def from_car(self, can_id, data):
         if self.silent:
@@ -267,7 +276,8 @@ class Bus(QObject):
         self.sim.vehicle.resend()
 
     def choose_car(self, spec):
-        """Another car (../car/models.py): the signals that go with it."""
+        """Another car (../car/models.py): the signals that go with it, and its drivetrain."""
+        self.set_vehicle(drivetrain=signals.ELECTRIC if models.is_electric(spec) else signals.COMBUSTION)
         self.sim.vehicle.choose(spec)
         # its state may be another car's altogether: the Vehicle panel's instruments go back into it
         self._instruments(self._v)
@@ -281,8 +291,42 @@ class Bus(QObject):
         for can_id, data in signals.vehicle_frames(v, store.frames).items():
             if data != store.frames.get(can_id):
                 store.set_frame(can_id, data)
+        if v["drivetrain"] == signals.ELECTRIC:
+            self._put(self._history.fields())
+
+    def _put(self, frames):
+        """Signals given as signals.electric_fields() does, in the car's frames."""
+        for can_id, fields in frames.items():
+            for field in fields:
+                self.sim.vehicle.field(can_id, *field)
+
+    def _show_history(self):
+        if self._v["drivetrain"] == signals.ELECTRIC:
+            self._put(self._history.fields())
+
+    def _drive(self):
+        """The time since the last call, in the consumption history. The frames are only touched when it changes, so
+        that a value set by hand in them stays until then."""
+        now = time.monotonic()
+        elapsed, self._driven_at = now - self._driven_at, now
+        if self._v["drivetrain"] != signals.ELECTRIC or self._v["ignition"] == "off":
+            return
+        before = self._history.fields()
+        self._history.drive(elapsed, self._v["speed"], signals.motor_power(self._v))
+        if self._history.fields() != before:
+            self._show_history()
+
+    def _leave_electric(self):
+        """The signals only an electric car sets, back to those of the car's profile."""
+        store = self.sim.vehicle
+        for can_id, fields in (*signals.electric_fields(self._v).items(), *self._history.fields().items()):
+            _, recorded = store.profile.get(can_id, (None, bytes(8)))
+            for byte, bit, length, _ in fields:
+                store.field(can_id, byte, bit, length, signals.get(recorded, byte, bit, length))
 
     def set_vehicle(self, **kw):
+        """Changes the state of the car (signals.VEHICLE). "drivetrain" is part of it: the frames and the Vehicle
+        panel follow it, whoever sets it. Today that is choose_car()."""
         car = self.sim.car
         climate = [(k, int(kw.pop(k))) for k in CLIMATE if k in kw]
         for key, value in climate:
@@ -302,6 +346,13 @@ class Bus(QObject):
         if unknown := kw.keys() - self._v.keys():
             raise KeyError(f"unknown vehicle keys: {sorted(unknown)}")
         v = {**self._v, **kw}
+        electric = v["drivetrain"] == signals.ELECTRIC
+        if electric and v["gear"] not in signals.ELECTRIC_GEARS:
+            v["gear"] = v["gear"][0]             # D4 is D
+        if not electric or v["gear"] != "D":
+            v["mode_b"] = False
+        if self._v["drivetrain"] == signals.ELECTRIC and not electric:
+            self._leave_electric()
         self._instruments(v)
         self._v = v
         if "rear_defrost" in kw:
@@ -348,6 +399,7 @@ class Bus(QObject):
 
     def close(self):
         self._timer.stop()
+        self._driving.stop()
         self._notifier.setEnabled(False)
         for conn in list(self.sim.peers):
             self.sim.drop(conn)

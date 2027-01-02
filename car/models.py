@@ -305,6 +305,12 @@ def signals(spec):
     return CAN.get(parse(spec).powertrain, {})
 
 
+def is_electric(spec):
+    """Whether the choice names a car driven by its battery alone. A hybrid is not one, nor a car "as in the dump"."""
+    powertrain = parse(spec).powertrain
+    return powertrain is not None and bool(POWERTRAINS[powertrain].electric)
+
+
 def layered(user, spec):
     """The coding file of a run: the user's lines, then the choice's. The preload takes the first line of a key, so
     the user's values win."""
