@@ -15,6 +15,7 @@ AS_DUMP = "As in the dump"
 TIP = ("The car the NAC believes it is in, told by its coding.\n"
        "Brand: colours, typeface and pictures of the screens. Model: the drawings of the car.\n"
        "Powertrain: the energy pages of a hybrid or electric car, and what the simulated car says of its battery.\n"
+       "Electric also changes the instruments of the Vehicle panel.\n"
        "\"As in the dump\" changes nothing. A value in the \"Override\" column below still wins.\n"
        "The factory screens restart; the whole system and the Android Auto bench take it at their next start.")
 

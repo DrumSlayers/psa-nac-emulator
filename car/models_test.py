@@ -42,6 +42,10 @@ class Words(unittest.TestCase):
         self.assertEqual((keys[BRAND], keys["ERG_OVIP_AKS_BTEL_AAS_000"]), ("05", "02"))
         self.assertNotIn("ERG_OVIP_AKS_BTEL_AAS_000", models.coding("corsa-f"))
 
+    def test_only_a_car_without_an_engine_is_electric(self):
+        self.assertEqual([models.is_electric(spec) for spec in ("electric", "opel/corsa-e", "508-pse", "208", "dump", "")],
+                         [True, True, False, False, False, False])
+
     def test_words_in_any_order_and_case(self):
         self.assertEqual(models.coding("Electric/208/Peugeot"), models.coding("peugeot/208/electric"))
 

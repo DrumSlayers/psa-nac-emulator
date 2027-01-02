@@ -21,6 +21,24 @@ Closing the window, Ctrl-C or SIGTERM stops everything the cockpit started.
 - **NAC screen**, 1920x720, with the controls of the dashboard around it: hazard lights, knob, piano keys, touch keys, steering wheel keys. A greyed key says why in its tooltip.
 - **Panels**: Bus (frames, signals, recording, manual sending, and "VuC filter": Strict, as the real NAC behaves, or [Permissive](../car/README.md#permissive-mode)), Vehicle, BSI (the car's computers, below), Android Auto (plug and unplug the virtual phone), Logs (and the console of the whole system).
 
+## The Vehicle panel of an electric car
+
+With the powertrain Electric (Coding page below, or `--car electric`, `--car corsa-e`), the Vehicle panel has the instruments of an electric car: gears P, R, N and D, a button B next to them for the stronger recuperation (only in D), the drive modes Normal, Sport and Eco, and the charge of the traction battery. Engine speed, fuel, coolant and oil are gone. What the car then sends was recorded in a real Corsa-e; the speed alone gives the rest:
+
+| Signal | Value |
+|---|---|
+| `GEAR_POSITION_TO_DISPLAY` (`0x128`) | 0 P, 1 R, 2 N, 3 D, 15 B |
+| `CURRENT_VEHICLE_MODE` (`0x268`) | 0 Normal, 1 Sport, 3 Eco |
+| `BATTERY_STATUS` (`0x3E0`), `ZEV_RANGE_DISPLAY` (`0x31A`) | charge in per cent, range in km |
+| `VEHICLE_DIRECTION` (`0x036`) | 0 at standstill, 1 forwards, 2 backwards |
+| `FRONT_ELECTRIC_MOTOR_STATUS` (`0x3E1`) | 0 at standstill, 1 driving, 2 while the speed falls (recuperation) and in reverse |
+| `TRIP_INSTANT_FUEL_CONSUMPTION` (`0x221`) | 0 above 30 km/h, invalid below |
+| `XVV_SPEED_MENU_PRESENCE` (`0x361`) | 1 above 10 km/h |
+| `RPM` (`0x0B6`), `AUTONOMY` (`0x221`) | invalid: the car does not tell the NAC the speed of its motor |
+| coolant (`0x0F6`) and oil temperature (`0x161`), fuel level (`0x161`) | constant |
+
+The panel follows the key `drivetrain` of the car's state, not the Coding page: `bus.set_vehicle(drivetrain="electric")` switches it from anywhere. Today only the choice of the car does (`Bus.choose_car`).
+
 ## The BSI panel: the car as the NAC sees it
 
 Six pages over the simulated car of [`../car`](../car/README.md), which sends every frame the NAC receives:

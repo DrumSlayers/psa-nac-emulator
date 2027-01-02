@@ -27,6 +27,7 @@ from PySide6.QtWidgets import QApplication  # noqa: E402
 import screens  # noqa: E402
 import car_chooser  # noqa: E402
 import nac_music  # noqa: E402
+import panels  # noqa: E402
 import signals  # noqa: E402
 from bus import Bus  # noqa: E402
 import vuc  # noqa: E402  (../car, on the path since bus)
@@ -489,6 +490,88 @@ class CarChoice(unittest.TestCase):
             self.assertEqual((car_chooser.models.kept(factory.run), os.environ["NAC_CAR"]), ("", "dump"))
             again.close()
             bus.close()
+
+
+class Electric(unittest.TestCase):
+    """The instruments of an electric car, values as recorded in a Corsa-e."""
+    COMBUSTION_ROWS, ELECTRIC_ROWS = (panels.VehiclePanel.ROWS[d] for d in (signals.COMBUSTION, signals.ELECTRIC))
+
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        self.bus = Bus(Path(self.folder.name) / "car")
+        self.panel = panels.VehiclePanel(self.bus)
+
+    def tearDown(self):
+        self.bus.close()
+        self.panel.deleteLater()
+        self.folder.cleanup()
+
+    def sent(self, *sids):
+        return tuple(self.bus.sim.vehicle.value(sid) for sid in sids)
+
+    def shown(self):
+        return {key for key in self.COMBUSTION_ROWS + self.ELECTRIC_ROWS
+                if self.panel.form.isRowVisible(self.panel.rows[key])}
+
+    def gears(self):
+        combo = self.panel.combos["gear"]
+        return tuple(combo.itemData(i) for i in range(combo.count()))
+
+    def test_the_panel_follows_the_drivetrain_whoever_sets_it(self):
+        self.assertEqual((self.shown(), self.gears()), (set(self.COMBUSTION_ROWS), tuple(signals.GEARS)))
+        for electric, back in ((lambda: self.bus.choose_car("electric"), lambda: self.bus.choose_car("")),
+                               (lambda: self.bus.set_vehicle(drivetrain="electric"),
+                                lambda: self.bus.set_vehicle(drivetrain="combustion"))):
+            self.bus.set_vehicle(gear="D4")
+            electric()
+            self.assertEqual((self.shown(), self.gears()), (set(self.ELECTRIC_ROWS), ("P", "R", "N", "D")))
+            self.assertFalse(self.panel.mode_b.isHidden())
+            self.assertEqual(self.bus.vehicle["gear"], "D")
+            back()
+            self.assertEqual((self.shown(), self.gears()), (set(self.COMBUSTION_ROWS), tuple(signals.GEARS)))
+            self.assertTrue(self.panel.mode_b.isHidden())
+
+    def test_the_speed_gives_the_rest(self):
+        self.bus.choose_car("electric")
+        # speed, rpm, direction, motor, instant consumption, menu of the stored speeds
+        sids = (368, 366, 470, 819, 754, 542)
+        self.assertEqual(self.sent(*sids), (0, 0xFFFF, 0, 0, 0xFFFF, 0))
+        self.bus.set_vehicle(gear="D", speed=50)
+        self.assertEqual(self.sent(*sids), (5000, 0xFFFF, 1, 1, 0, 1))
+        self.bus.set_vehicle(speed=20)                              # slows down: recuperates, until the speed is steady
+        self.assertEqual(self.sent(*sids), (2000, 0xFFFF, 1, 2, 0xFFFF, 1))
+        self.assertTrue(wait_until(lambda: self.sent(819) == (1,), 3))
+        self.bus.set_vehicle(gear="R", speed=5)
+        self.assertEqual(self.sent(*sids), (500, 0xFFFF, 2, 2, 0xFFFF, 0))
+
+    def test_the_controls_of_the_panel(self):
+        self.bus.choose_car("electric")
+        self.assertFalse(self.panel.mode_b.isEnabled())             # in P
+        self.panel.combos["gear"].setCurrentText("D")
+        self.panel.mode_b.click()
+        self.assertEqual(self.sent(439), (15,))
+        self.panel.combos["gear"].setCurrentText("N")               # leaves mode B too
+        self.assertEqual((self.sent(439), self.panel.mode_b.isChecked()), ((2,), False))
+        for text, mode in (("Sport", 1), ("Eco", 3), ("Normal", 0)):
+            self.panel.combos["drive_mode"].setCurrentText(text)
+            self.assertEqual(self.sent(838), (mode,))
+        self.panel.sliders["charge"][0].setValue(48)
+        self.panel.sliders["ev_range_km"][0].setValue(63)
+        # charge, range, selector of the modes, fuel, low fuel, coolant, oil
+        self.assertEqual(self.sent(744, 346, 897, 487, 447, 403, 486), (48, 63, 5, 0, 0, 0x3C, 0x3C))
+
+    def test_nothing_electric_stays_behind(self):
+        self.bus.choose_car("")
+        before = {can_id: bytes(data) for can_id, data in self.bus.sim.vehicle.frames.items()}
+        self.bus.choose_car("electric")
+        self.bus.set_vehicle(gear="D", mode_b=True, drive_mode="sport", speed=80, charge=12)
+        self.bus.set_vehicle(gear="P", speed=0)
+        self.bus.choose_car("")
+        after = {can_id: bytes(data) for can_id, data in self.bus.sim.vehicle.frames.items()}
+        after[0x276] = before[0x276]                                # the clock
+        self.assertEqual(after, before)
+        self.bus.choose_car("508-pse")                              # a hybrid keeps its battery and its engine
+        self.assertEqual((self.sent(744), self.sent(366)), ((70,), (signals.VEHICLE["rpm"] * 8,)))
 
 
 class Lvds(unittest.TestCase):
