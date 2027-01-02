@@ -17,7 +17,7 @@ REQUEST, REQUESTED_LENGTH = 0x329, (4, 2, 2)        # frame of the NAC: byte, bi
 CONSUMPTION, RECUPERATION = 0x39A, 0x320
 BARS = (1, 7, 6), (1, 1, 6), (2, 3, 6), (3, 5, 6), (4, 7, 6), (4, 1, 6)
 TRIP_AVERAGE = (6, 2, 9)                    # 0.1 kWh/100 km
-LENGTH = (1, 2, 2)                          # the confirmation: no name in PSA-RE
+LENGTH = (1, 2, 2)                          # the confirmation: CONSUMPTION_HISTORY_PERIOD_DURATION, proposed to PSA-RE
 NO_BAR, HIGHEST_BAR, HIGHEST_RECUPERATION = 63, 50, 20      # kWh/100 km, PSA-RE
 TRIP_AVERAGE_FROM = 0.4                     # km: below, the recorded car sends 0
 
