@@ -26,6 +26,7 @@ from PySide6.QtWidgets import QApplication  # noqa: E402
 
 import screens  # noqa: E402
 import car_chooser  # noqa: E402
+import consumption  # noqa: E402
 import nac_music  # noqa: E402
 import panels  # noqa: E402
 import signals  # noqa: E402
@@ -563,6 +564,38 @@ class Electric(unittest.TestCase):
         self.assertEqual((sent(), self.panel.power.text()), ((2, -50), "-50 kW, recuperation"))
         slider.setValue(100)
         self.assertEqual((sent(), self.bus.vehicle["speed"]), ((1, 100), 90))
+
+    def test_the_consumption_history(self):
+        history = consumption.ConsumptionHistory()
+        bars = lambda: [value for *_, value in history.fields()[0x39A][:6]]
+        back = lambda: [value for *_, value in history.fields()[0x320][:6]]
+        average = lambda: history.fields()[0x39A][6][3]
+        before = bars(), back()
+        history.drive(299, 60, 12)                                  # 20 kWh/100 km
+        self.assertEqual(((bars(), back()), average()), (before, 200))
+        history.drive(1, 60, 12)                                    # five minutes: a bar, the others move on
+        self.assertEqual((bars(), back()), ([20, *before[0][:5]], [0, *before[1][:5]]))
+        history.drive(200, 60, 18)
+        history.drive(100, 60, -6)                                  # 20 drawn, 3 of it back: 17
+        self.assertEqual((bars()[0], back()[0]), (17, 3))
+        history.drive(300, 0, 0)
+        self.assertEqual((bars()[0], back()[0]), (63, 0))           # stood still: no bar
+        history.drive(300, 150, 100)
+        self.assertEqual(bars()[0], 50)                             # the most the car can say
+        history.length = 1                                          # its own bars: two of ten minutes
+        self.assertEqual(bars()[2:], [value for value, _ in consumption.FIRST_BARS[1][:4]])
+
+    def test_the_nac_chooses_the_length_of_the_bars(self):
+        ask = lambda length: self.bus.from_nac(0x329, signals.frame(8, (4, 2, 2, length)))
+        self.bus.choose_car("")
+        before = bytes(self.bus.sim.vehicle.frames[0x320])
+        ask(2)                                                      # a combustion car has no such history
+        self.assertEqual(bytes(self.bus.sim.vehicle.frames[0x320]), before)
+        self.bus.choose_car("corsa-e")
+        for length in (0, 1, 2):
+            ask(length)
+            newest, recuperated = consumption.FIRST_BARS[length][0]
+            self.assertEqual(self.sent(906, 898, 911), (length, newest, recuperated))
 
     def test_the_controls_of_the_panel(self):
         self.bus.choose_car("electric")
